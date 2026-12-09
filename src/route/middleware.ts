@@ -2,7 +2,16 @@ const middlewareBrand = "keja.middleware";
 const middlewareFields: unique symbol = Symbol("keja.middleware.fields");
 declare const passed: unique symbol;
 
-const reservedFields = ["params", "query", "body", "respond"] as const;
+const reservedFields = [
+  "params",
+  "query",
+  "body",
+  "respond",
+  "headers",
+  "cookies",
+  "header",
+  "cookie",
+] as const;
 
 type ReservedField = (typeof reservedFields)[number];
 

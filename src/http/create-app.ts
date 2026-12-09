@@ -14,6 +14,7 @@ import {
 import { selectRoute } from "../versioning/select.ts";
 import { runBatch } from "./batch.ts";
 import { createOpenApiDocument } from "./openapi.ts";
+import { requestAccess } from "./request-access.ts";
 
 export function createHttpApp(options: {
   title: string;
@@ -138,7 +139,11 @@ async function dispatch(
           { status: 400 },
         );
       }
-      return selected.route.handle({ ...parsed.input, fields });
+      return selected.route.handle({
+        ...parsed.input,
+        fields,
+        ...requestAccess(request),
+      });
     },
   );
 }

@@ -27,18 +27,35 @@ export default defineRoute({
 });
 ```
 
-| Field        | Required | Description                                             |
-| ------------ | -------- | ------------------------------------------------------- |
-| `method`     | yes      | `get`, `post`, `put`, `patch`, or `delete`              |
-| `path`       | yes      | Starts with `/`; may include `:name` parameters         |
-| `name`       | no       | Non-empty string; Scalar operation summary              |
-| `version`    | yes      | Catalog id such as `v1`                                 |
-| `request`    | no       | `params`, `query`, and/or `body` Zod schemas            |
-| `middleware` | no       | Route middleware list                                   |
-| `responses`  | yes      | Named `response({ code, json, const? })` map            |
-| `handler`    | yes      | Receives parsed input, middleware fields, and `respond` |
+Handlers always receive request header/cookie access plus `respond`:
+
+- `headers`, `cookies` maps
+- `header(name)`, `cookie(name)` helpers
+- `respond.Name(body?).header(...).cookie(...).clearCookie(...)`
+
+```ts
+handler: ({ cookie, header, respond }) =>
+  respond
+    .User({ id: "ada" })
+    .header("x-trace", header("x-trace") ?? "")
+    .cookie("sid", cookie("sid") ?? "new", { path: "/", httpOnly: true })
+    .clearCookie("stale", { path: "/" }),
+```
+
+| Field        | Required | Description                                                              |
+| ------------ | -------- | ------------------------------------------------------------------------ |
+| `method`     | yes      | `get`, `post`, `put`, `patch`, or `delete`                               |
+| `path`       | yes      | Starts with `/`; may include `:name` parameters                          |
+| `name`       | no       | Non-empty string; Scalar operation summary                               |
+| `version`    | yes      | Catalog id such as `v1`                                                  |
+| `request`    | no       | `params`, `query`, and/or `body` Zod schemas                             |
+| `middleware` | no       | Route middleware list                                                    |
+| `responses`  | yes      | Named `response({ code, json, const? })` map                             |
+| `handler`    | yes      | Receives parsed input, headers/cookies, middleware fields, and `respond` |
 
 Invalid method, path, name, or schema throws project error `2030` at definition time. Failed request parse returns HTTP `400` (framework `1003`).
+
+Cookie options on `.cookie` / `.clearCookie`: `path`, `domain`, `maxAge`, `expires`, `httpOnly`, `secure`, `sameSite`, `priority`.
 
 Scalar groups operations by `version` tag.
 

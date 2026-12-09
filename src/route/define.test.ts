@@ -50,6 +50,40 @@ describe("defineRoute", () => {
       }),
     ).not.toThrow();
   });
+
+  it("exposes request headers and cookies and chains respond setters", async () => {
+    const defined = defineRoute({
+      method: "get",
+      path: "/session",
+      version: "v1",
+      responses: {
+        Ok: response({ code: 200, json: z.object({ sid: z.string() }) }),
+      },
+      handler: ({ header, cookie, cookies, headers, respond }) => {
+        expect(headers.get("x-trace")).toBe("abc");
+        expect(header("X-Trace")).toBe("abc");
+        expect(cookie("sid")).toBe("s1");
+        expect(cookies.sid).toBe("s1");
+        return respond
+          .Ok({ sid: "s1" })
+          .header("x-out", "1")
+          .cookie("sid", "s2");
+      },
+    });
+    const result = await defined.handle({
+      fields: {},
+      headers: new Headers({
+        "x-trace": "abc",
+        cookie: "sid=s1",
+      }),
+      cookies: { sid: "s1" },
+      header: (name) => (name.toLowerCase() === "x-trace" ? "abc" : undefined),
+      cookie: (name) => (name === "sid" ? "s1" : undefined),
+    });
+    expect(result.headers.get("x-out")).toBe("1");
+    expect(result.headers.getSetCookie()).toContain("sid=s2");
+    await expect(result.json()).resolves.toEqual({ sid: "s1" });
+  });
 });
 
 function route(definition: {

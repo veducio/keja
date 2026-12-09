@@ -72,6 +72,27 @@ export function readProjectFailure(error: unknown): ProjectFailure {
 
 export function formatUnknownFailure(error: unknown) {
   if (!(error instanceof Error)) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "message" in error &&
+      typeof (error as { message: unknown }).message === "string" &&
+      (error as { message: string }).message !== ""
+    ) {
+      return (error as { message: string }).message;
+    }
+    if (typeof error === "string" && error !== "") {
+      return error;
+    }
+    let text: string;
+    try {
+      text = String(error);
+    } catch {
+      return "Failed to start";
+    }
+    if (error != null && text !== "" && text !== "[object Object]") {
+      return text;
+    }
     return "Failed to start";
   }
   const nested = nestedFailures(error);

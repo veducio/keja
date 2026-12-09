@@ -1,5 +1,6 @@
 import type { ZodType } from "zod";
 import { frameworkError, projectError } from "../errors/framework-errors.ts";
+import { type KejaResponse, kejaJson } from "../http/response.ts";
 import { readVersionNumber, type VersionId } from "../versioning/define.ts";
 import { isMiddleware, type MiddlewareDefinition } from "./middleware.ts";
 
@@ -52,8 +53,15 @@ type VariableBody<Definition> =
 
 type RespondFns<Responses extends ResponseMap> = {
   [Name in keyof Responses]: keyof VariableBody<Responses[Name]> extends never
-    ? () => Response
-    : (body: VariableBody<Responses[Name]>) => Response;
+    ? () => KejaResponse
+    : (body: VariableBody<Responses[Name]>) => KejaResponse;
+};
+
+export type RequestAccess = {
+  headers: Headers;
+  cookies: Record<string, string>;
+  header: (name: string) => string | undefined;
+  cookie: (name: string) => string | undefined;
 };
 
 type UnionToIntersection<Union> = (
@@ -82,12 +90,14 @@ export type RouteDefinition = {
   request: RequestSchemas;
   responses: RouteResponse[];
   middleware: readonly MiddlewareDefinition<object>[];
-  handle: (input: {
-    params?: unknown;
-    query?: unknown;
-    body?: unknown;
-    fields: Record<string, unknown>;
-  }) => Response | Promise<Response>;
+  handle: (
+    input: {
+      params?: unknown;
+      query?: unknown;
+      body?: unknown;
+      fields: Record<string, unknown>;
+    } & RequestAccess,
+  ) => Response | Promise<Response>;
 };
 
 const routeBrand = "keja.route";
@@ -134,7 +144,8 @@ export function defineRoute<
   responses: Responses;
   handler: (
     input: DefinedInput<Request> &
-      MergedFields<MiddlewareList> & { respond: RespondFns<Responses> },
+      MergedFields<MiddlewareList> &
+      RequestAccess & { respond: RespondFns<Responses> },
   ) => Response | Promise<Response>;
 }): RouteDefinition {
   if (
@@ -219,12 +230,12 @@ export function defineRoute<
           ...(fixed.const ?? {}),
         });
         if (!parsed.success) {
-          return Response.json(
+          return kejaJson(
             frameworkError("invalidResponse", { issues: parsed.error.issues }),
             { status: 500 },
           );
         }
-        return Response.json(parsed.data, { status: defined.code });
+        return kejaJson(parsed.data, { status: defined.code });
       },
     ]),
   ) as RespondFns<Responses>;
@@ -252,9 +263,14 @@ export function defineRoute<
         ...(input.params === undefined ? {} : { params: input.params }),
         ...(input.query === undefined ? {} : { query: input.query }),
         ...(input.body === undefined ? {} : { body: input.body }),
+        headers: input.headers,
+        cookies: input.cookies,
+        header: input.header,
+        cookie: input.cookie,
         respond,
       } as DefinedInput<Request> &
-        MergedFields<MiddlewareList> & { respond: RespondFns<Responses> }),
+        MergedFields<MiddlewareList> &
+        RequestAccess & { respond: RespondFns<Responses> }),
   };
   return Object.assign(route, { [routeBrand]: true });
 }

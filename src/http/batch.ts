@@ -8,6 +8,7 @@ import {
   isAfterVersion,
   type VersionDefinition,
 } from "../versioning/define.ts";
+import { requestAccess } from "./request-access.ts";
 
 const methods = ["get", "post", "put", "patch", "delete"] as const;
 const batchLimit = 25;
@@ -159,6 +160,7 @@ async function runCall(
     return { status: 404, body: frameworkError("notFound") };
   }
   try {
+    const callReq = callRequest(request, call, token);
     const response = await runMiddleware(
       [
         ...middleware.map((definition) => ({
@@ -171,7 +173,7 @@ async function runCall(
         })),
       ],
       {
-        request: callRequest(request, call, token),
+        request: callReq,
         version: requested.id,
         params: stringParams(call.params),
       },
@@ -183,7 +185,11 @@ async function runCall(
             { status: 400 },
           );
         }
-        return selected.route.handle({ ...parsed.input, fields });
+        return selected.route.handle({
+          ...parsed.input,
+          fields,
+          ...requestAccess(callReq),
+        });
       },
     );
     return await callResult(response);

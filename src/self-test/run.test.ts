@@ -1,6 +1,6 @@
 import { Chalk } from "chalk";
 import { describe, expect, it } from "vitest";
-import { checkEnv, checkMachine } from "./checks.ts";
+import { checkBun, checkEnv, checkMachine, minBunVersion } from "./checks.ts";
 import { formatSelfTest, runSelfTest } from "./run.ts";
 
 const validEnv = {
@@ -8,6 +8,34 @@ const validEnv = {
   HTTP_PORT: "3000",
   HTTP_SERVICE_PORT: "3001",
 };
+
+describe("checkBun", () => {
+  it("rejects versions below the minimum", () => {
+    expect(checkBun({ version: "1.2.15" })).toEqual({
+      ok: false,
+      error:
+        "Bun 1.2.15 is below the minimum required version 1.4.4\nUpgrade with bun upgrade (or reinstall from bun.sh)",
+    });
+  });
+
+  it("accepts the minimum version and newer", () => {
+    expect(checkBun({ version: minBunVersion })).toEqual({
+      ok: true,
+      version: minBunVersion,
+    });
+    expect(checkBun({ version: "1.5.0" })).toEqual({
+      ok: true,
+      version: "1.5.0",
+    });
+  });
+
+  it("rejects unparseable versions", () => {
+    expect(checkBun({ version: "not-a-version" })).toEqual({
+      ok: false,
+      error: "Bun version not-a-version could not be parsed",
+    });
+  });
+});
 
 describe("runSelfTest", () => {
   it("stops when the process is not Bun", () => {

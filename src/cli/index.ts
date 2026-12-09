@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
 import { defineCommand, runMain } from "citty";
+import { checkBun } from "../self-test/checks.ts";
+import { formatSelfTest } from "../self-test/run.ts";
 import { printStartup } from "./banner.ts";
 import { build } from "./commands/build.ts";
 import { dev } from "./commands/dev.ts";
@@ -26,4 +28,14 @@ const main = defineCommand({
 });
 
 printStartup();
+const bun = checkBun(globalThis.Bun);
+if (!bun.ok) {
+  console.error(
+    formatSelfTest(
+      { ok: false, step: "bun", error: bun.error },
+      process.stderr.isTTY === true,
+    ),
+  );
+  process.exit(1);
+}
 runMain(main);
