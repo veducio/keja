@@ -289,6 +289,52 @@ describe("createHttpApp", () => {
     ]);
   });
 
+  it("lets handlers read cookies and chain response headers", async () => {
+    const app = createHttpApp({
+      title: "Public",
+      versions,
+      routes: [
+        defineRoute({
+          method: "get",
+          path: "/session",
+          version: "v1",
+          responses: {
+            Ok: response({
+              code: 200,
+              json: z.object({ sid: z.string(), trace: z.string() }),
+            }),
+          },
+          handler: ({ cookie, header, respond }) =>
+            respond
+              .Ok({
+                sid: cookie("sid") ?? "",
+                trace: header("x-trace") ?? "",
+              })
+              .header("x-echo", header("x-trace") ?? "")
+              .cookie("sid", "next", { path: "/", httpOnly: true })
+              .clearCookie("stale", { path: "/" }),
+        }),
+      ],
+    });
+
+    const result = await app.request("/v1/session", {
+      headers: {
+        cookie: "sid=current; other=1",
+        "x-trace": "abc",
+      },
+    });
+    expect(result.status).toBe(200);
+    await expect(result.json()).resolves.toEqual({
+      sid: "current",
+      trace: "abc",
+    });
+    expect(result.headers.get("x-echo")).toBe("abc");
+    expect(result.headers.getSetCookie()).toEqual([
+      "sid=next; Path=/; HttpOnly",
+      "stale=; Path=/; Max-Age=0",
+    ]);
+  });
+
   it("stops the chain when middleware returns its own response", async () => {
     let handled = false;
     const app = createHttpApp({

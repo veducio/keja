@@ -52,6 +52,34 @@ describe("formatUnknownFailure", () => {
       ].join("\n"),
     );
   });
+
+  it("prints ResolveMessage-like objects instead of Failed to start", () => {
+    const failure = {
+      name: "ResolveMessage",
+      message:
+        "Cannot find package 'keja:C:\\\\app\\\\keja.config.ts?keja=1' from 'C:\\\\app'",
+    };
+    expect(formatUnknownFailure(failure)).toBe(failure.message);
+    expect(readProjectFailure(failure)).toEqual({
+      scope: "Project",
+      detail: failure.message,
+    });
+  });
+
+  it("keeps Failed to start when there is no usable message", () => {
+    expect(formatUnknownFailure({})).toBe("Failed to start");
+    expect(formatUnknownFailure(null)).toBe("Failed to start");
+    expect(formatUnknownFailure(undefined)).toBe("Failed to start");
+  });
+
+  it("keeps Failed to start when String coercion throws", () => {
+    const failure = {
+      toString() {
+        throw new Error("nope");
+      },
+    };
+    expect(formatUnknownFailure(failure)).toBe("Failed to start");
+  });
 });
 
 describe("formatProjectFailure", () => {

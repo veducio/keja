@@ -8,7 +8,7 @@ This lesson gets Keja onto your machine and creates a project directory you can 
 
 ## Prerequisites
 
-- [Bun](https://bun.sh) installed (Keja targets Bun 1.4+)
+- [Bun](https://bun.sh) installed (Keja targets Bun 1.4.4+)
 - Git installed (`keja init` runs `git init`)
 - An empty directory for the new project (or let init create one)
 

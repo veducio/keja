@@ -27,9 +27,12 @@ export {
 } from "../errors/framework-errors.ts";
 export type { Grant } from "../grant/grant.ts";
 export { grant, verifyGrant } from "../grant/grant.ts";
+export type { CookieOptions } from "../http/cookies.ts";
+export { KejaResponse } from "../http/response.ts";
 export { defineConfig } from "../project/config.ts";
 export { defineRepositories } from "../repository/define.ts";
 export { repository } from "../repository/runtime.ts";
+export type { RequestAccess } from "../route/define.ts";
 export { defineRoute, response } from "../route/define.ts";
 export { defineMiddleware } from "../route/middleware.ts";
 export { defineSeeder } from "../seed/define.ts";

@@ -46,8 +46,17 @@ describe("runMiddleware", () => {
     ).rejects.toThrow("Server middleware cannot pass values to next()");
   });
 
-  it("rejects handler fields named params, query, body, or respond", async () => {
-    for (const key of ["params", "query", "body", "respond"] as const) {
+  it("rejects handler fields named params, query, body, respond, headers, cookies, header, or cookie", async () => {
+    for (const key of [
+      "params",
+      "query",
+      "body",
+      "respond",
+      "headers",
+      "cookies",
+      "header",
+      "cookie",
+    ] as const) {
       const step = defineMiddleware(async ({ next }) =>
         next({ [key]: true } as never),
       );
