@@ -64,7 +64,10 @@ describe("defineRoute", () => {
         expect(header("X-Trace")).toBe("abc");
         expect(cookie("sid")).toBe("s1");
         expect(cookies.sid).toBe("s1");
-        return respond.Ok({ sid: "s1" }).header("x-out", "1").cookie("sid", "s2");
+        return respond
+          .Ok({ sid: "s1" })
+          .header("x-out", "1")
+          .cookie("sid", "s2");
       },
     });
     const result = await defined.handle({
@@ -74,8 +77,7 @@ describe("defineRoute", () => {
         cookie: "sid=s1",
       }),
       cookies: { sid: "s1" },
-      header: (name) =>
-        name.toLowerCase() === "x-trace" ? "abc" : undefined,
+      header: (name) => (name.toLowerCase() === "x-trace" ? "abc" : undefined),
       cookie: (name) => (name === "sid" ? "s1" : undefined),
     });
     expect(result.headers.get("x-out")).toBe("1");

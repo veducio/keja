@@ -30,10 +30,12 @@
 ### Task 1: Version-aware `checkBun`
 
 **Files:**
+
 - Modify: `src/self-test/checks.ts`
 - Modify: `src/self-test/run.test.ts`
 
 **Interfaces:**
+
 - Produces: `export const minBunVersion = "1.4.4"`
 - Produces: `checkBun(runtime)` fails when version `< 1.4.4` or unparseable
 
@@ -145,10 +147,12 @@ Expected: PASS
 ### Task 2: Clearer `formatUnknownFailure`
 
 **Files:**
+
 - Modify: `src/cli/run-project.ts`
 - Modify: `src/cli/run-project.test.ts`
 
 **Interfaces:**
+
 - Consumes: existing `formatUnknownFailure(error: unknown): string`
 - Produces: non-Error objects with `.message` print that message
 
@@ -227,10 +231,12 @@ Expected: PASS
 ### Task 3: CLI early Bun gate + docs
 
 **Files:**
+
 - Modify: `src/cli/index.ts`
 - Modify: `docs/install.md`
 
 **Interfaces:**
+
 - Consumes: `checkBun` from `../self-test/checks.ts`
 - Consumes: `formatSelfTest` from `../self-test/run.ts`
 

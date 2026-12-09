@@ -42,15 +42,15 @@ handler: ({ cookie, header, respond }) =>
     .clearCookie("stale", { path: "/" }),
 ```
 
-| Field        | Required | Description                                             |
-| ------------ | -------- | ------------------------------------------------------- |
-| `method`     | yes      | `get`, `post`, `put`, `patch`, or `delete`              |
-| `path`       | yes      | Starts with `/`; may include `:name` parameters         |
-| `name`       | no       | Non-empty string; Scalar operation summary              |
-| `version`    | yes      | Catalog id such as `v1`                                 |
-| `request`    | no       | `params`, `query`, and/or `body` Zod schemas            |
-| `middleware` | no       | Route middleware list                                   |
-| `responses`  | yes      | Named `response({ code, json, const? })` map            |
+| Field        | Required | Description                                                              |
+| ------------ | -------- | ------------------------------------------------------------------------ |
+| `method`     | yes      | `get`, `post`, `put`, `patch`, or `delete`                               |
+| `path`       | yes      | Starts with `/`; may include `:name` parameters                          |
+| `name`       | no       | Non-empty string; Scalar operation summary                               |
+| `version`    | yes      | Catalog id such as `v1`                                                  |
+| `request`    | no       | `params`, `query`, and/or `body` Zod schemas                             |
+| `middleware` | no       | Route middleware list                                                    |
+| `responses`  | yes      | Named `response({ code, json, const? })` map                             |
 | `handler`    | yes      | Receives parsed input, headers/cookies, middleware fields, and `respond` |
 
 Invalid method, path, name, or schema throws project error `2030` at definition time. Failed request parse returns HTTP `400` (framework `1003`).
