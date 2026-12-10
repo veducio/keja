@@ -70,9 +70,21 @@ describe("createHttpApp", () => {
       expect(docs.status).toBe(200);
       expect(docs.headers.get("content-type")).toContain("text/html");
       const html = await docs.text();
+      expect(html).toContain("/_openapi.json");
       expect(html).toContain('"hideClientButton": true');
       expect(html).toContain('"showDeveloperTools": "never"');
     }
+
+    const proxied = createHttpApp({
+      title: "Public",
+      versions,
+      routes: publicRoutes,
+      server: "https://api.example.com/billing",
+    });
+    const proxiedDocs = await proxied.request("/docs");
+    expect(await proxiedDocs.text()).toContain(
+      "https://api.example.com/billing/_openapi.json",
+    );
 
     const identified = createHttpApp({
       title: "Public",

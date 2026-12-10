@@ -13,7 +13,7 @@ One process listens on `HTTP_PORT` (public) and `HTTP_SERVICE_PORT` (service). B
 | `/_health`       | `{ "status": "ok" }`                        |
 | `/_identity`     | `{ "name", "public", "service" }`           |
 | `/_openapi.json` | OpenAPI 3 document for that server’s routes |
-| `/docs`          | Scalar UI for `/_openapi.json`              |
+| `/docs`          | Scalar UI for the OpenAPI document          |
 
 ## Identity
 
@@ -28,10 +28,10 @@ One process listens on `HTTP_PORT` (public) and `HTTP_SERVICE_PORT` (service). B
 
 ## OpenAPI
 
-| Behavior  | Detail                                                                      |
-| --------- | --------------------------------------------------------------------------- |
-| Path form | `/{version}{path}`                                                          |
-| Tags      | Route `version`; batch under `Batch`                                        |
-| Summary   | Optional route `name`                                                       |
-| Batch     | One `POST /{version}/batch` when batch enabled; service enum is `post` only |
-| Servers   | `OPENAPI_SERVER` / `OPENAPI_SERVICE_SERVER` → `servers[0].url`              |
+| Behavior  | Detail                                                                                                                                                     |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Path form | `/{version}{path}`                                                                                                                                         |
+| Tags      | Route `version`; batch under `Batch`                                                                                                                       |
+| Summary   | Optional route `name`                                                                                                                                      |
+| Batch     | One `POST /{version}/batch` when batch enabled; service enum is `post` only                                                                                |
+| Servers   | `OPENAPI_SERVER` / `OPENAPI_SERVICE_SERVER` → `servers[0].url` and Scalar’s document URL (`{server}/_openapi.json`). Relative `/_openapi.json` when unset. |

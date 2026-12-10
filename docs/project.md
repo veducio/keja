@@ -133,21 +133,21 @@ Address and token are required when enabled.
 
 ## Environment
 
-| Variable                 | Required                                                    | Description                      |
-| ------------------------ | ----------------------------------------------------------- | -------------------------------- |
-| `HOST`                   | yes                                                         | Bind address                     |
-| `HTTP_PORT`              | yes                                                         | Public port `1`–`65535`          |
-| `HTTP_SERVICE_PORT`      | yes                                                         | Service port `1`–`65535`         |
-| `OPENAPI_SERVER`         | no                                                          | Public OpenAPI `servers[0].url`  |
-| `OPENAPI_SERVICE_SERVER` | no                                                          | Service OpenAPI `servers[0].url` |
-| `DATABASE_URL`           | when `db.enabled`                                           | `postgres://` or `postgresql://` |
-| `VAULT_ADDR`             | when Vault enabled and `address` omitted                    | Vault base URL                   |
-| `VAULT_TOKEN`            | when Vault enabled and `token` omitted                      | Vault token                      |
-| `VAULT_NAMESPACE`        | no                                                          | Vault namespace                  |
-| `VAULT_KV_MOUNT`         | no                                                          | KV mount (default `secret`)      |
-| `GRANT_SECRET`           | when grants `secret` mode without `secret` / `secret_vault` | HS256 secret                     |
-| `CF_ACCESS_TEAM_DOMAIN`  | when `cloudflareAccess()` omits `team`                      | Access team host or origin       |
-| `CF_ACCESS_AUD`          | when `cloudflareAccess()` omits `audience`                  | Access audience                  |
+| Variable                 | Required                                                    | Description                                               |
+| ------------------------ | ----------------------------------------------------------- | --------------------------------------------------------- |
+| `HOST`                   | yes                                                         | Bind address                                              |
+| `HTTP_PORT`              | yes                                                         | Public port `1`–`65535`                                   |
+| `HTTP_SERVICE_PORT`      | yes                                                         | Service port `1`–`65535`                                  |
+| `OPENAPI_SERVER`         | no                                                          | Public OpenAPI `servers[0].url` and Scalar document base  |
+| `OPENAPI_SERVICE_SERVER` | no                                                          | Service OpenAPI `servers[0].url` and Scalar document base |
+| `DATABASE_URL`           | when `db.enabled`                                           | `postgres://` or `postgresql://`                          |
+| `VAULT_ADDR`             | when Vault enabled and `address` omitted                    | Vault base URL                                            |
+| `VAULT_TOKEN`            | when Vault enabled and `token` omitted                      | Vault token                                               |
+| `VAULT_NAMESPACE`        | no                                                          | Vault namespace                                           |
+| `VAULT_KV_MOUNT`         | no                                                          | KV mount (default `secret`)                               |
+| `GRANT_SECRET`           | when grants `secret` mode without `secret` / `secret_vault` | HS256 secret                                              |
+| `CF_ACCESS_TEAM_DOMAIN`  | when `cloudflareAccess()` omits `team`                      | Access team host or origin                                |
+| `CF_ACCESS_AUD`          | when `cloudflareAccess()` omits `audience`                  | Access audience                                           |
 
 OpenAPI URLs must be absolute `http` or `https`.
 

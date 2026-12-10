@@ -45,7 +45,7 @@ export function createHttpApp(options: {
   app.get(
     "/docs",
     Scalar({
-      url: "/_openapi.json",
+      url: openApiDocumentUrl(options.server),
       hideClientButton: true,
       showDeveloperTools: "never",
     }),
@@ -223,4 +223,11 @@ function validateRoutes(
     }
     seen.add(key);
   }
+}
+
+export function openApiDocumentUrl(server: string | null | undefined) {
+  if (typeof server !== "string" || server.trim() === "") {
+    return "/_openapi.json";
+  }
+  return `${server.trim().replace(/\/+$/, "")}/_openapi.json`;
 }
