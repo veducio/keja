@@ -4,7 +4,8 @@ import {
   type JWTVerifyGetKey,
   jwtVerify,
 } from "jose";
-import { frameworkError, projectError } from "../errors/framework-errors.ts";
+import { projectError } from "../errors/framework-errors.ts";
+import { frameworkResponse } from "../http/errors.ts";
 import { defineMiddleware } from "../route/middleware.ts";
 
 const assertionHeader = "Cf-Access-Jwt-Assertion";
@@ -187,7 +188,7 @@ function envValue(name: string) {
 }
 
 function denied() {
-  return Response.json(frameworkError("accessDenied"), { status: 401 });
+  return frameworkResponse("accessDenied");
 }
 
 const rejected = "Cloudflare Access token was rejected";

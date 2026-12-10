@@ -31,6 +31,7 @@ describe("dev reload", () => {
           versioning: path.join(root, "keja.versioning.ts"),
           public: path.join(root, "src", "public"),
           service: path.join(root, "src", "service"),
+          jobs: path.join(root, "src", "jobs"),
         },
         ["D:/shared/schema.ts"],
       ),

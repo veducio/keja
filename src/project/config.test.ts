@@ -10,6 +10,7 @@ describe("defineConfig", () => {
       versioning: "keja.versioning.ts",
       public_path: "src/public",
       service_path: "src/service",
+      jobs_path: "src/jobs",
     });
   });
 
@@ -18,11 +19,13 @@ describe("defineConfig", () => {
       defineConfig({
         versioning: "config/versions.ts",
         public_path: "routes/public",
+        jobs_path: "workers",
       }),
     ).toMatchObject({
       versioning: "config/versions.ts",
       public_path: "routes/public",
       service_path: "src/service",
+      jobs_path: "workers",
     });
   });
 
@@ -156,6 +159,7 @@ describe("loadConfig", () => {
       versioning: path.resolve(root, "keja.versioning.ts"),
       public: path.resolve(root, "src/public"),
       service: path.resolve(root, "src/service"),
+      jobs: path.resolve(root, "src/jobs"),
     });
   });
 
@@ -168,12 +172,14 @@ describe("loadConfig", () => {
           versioning: "versioning/api.ts",
           public_path: "http/public",
           service_path: "http/service",
+          jobs_path: "http/jobs",
         }),
       ),
     ).toEqual({
       versioning: path.resolve(root, "versioning/api.ts"),
       public: path.resolve(root, "http/public"),
       service: path.resolve(root, "http/service"),
+      jobs: path.resolve(root, "http/jobs"),
     });
   });
 });

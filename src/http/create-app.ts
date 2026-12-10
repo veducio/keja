@@ -1,6 +1,6 @@
 import { Scalar } from "@scalar/hono-api-reference";
 import { Hono } from "hono";
-import { frameworkError, projectError } from "../errors/framework-errors.ts";
+import { projectError } from "../errors/framework-errors.ts";
 import type { RouteDefinition } from "../route/define.ts";
 import {
   type MiddlewareDefinition,
@@ -13,6 +13,11 @@ import {
 } from "../versioning/define.ts";
 import { selectRoute } from "../versioning/select.ts";
 import { runBatch } from "./batch.ts";
+import {
+  frameworkResponse,
+  type HttpErrorsDefinition,
+  runWithHttpErrors,
+} from "./errors.ts";
 import { createOpenApiDocument } from "./openapi.ts";
 import { requestAccess } from "./request-access.ts";
 
@@ -21,12 +26,14 @@ export function createHttpApp(options: {
   versions: readonly VersionDefinition[];
   routes: readonly RouteDefinition[];
   middleware?: readonly MiddlewareDefinition<object>[];
+  errors?: HttpErrorsDefinition;
   server?: string | null;
   identity?: ServiceIdentity;
   postOnly?: boolean;
   batch?: boolean;
 }) {
   const batch = options.batch !== false;
+  const errors = options.errors;
   validateRoutes(options.versions, options.routes, options.postOnly === true);
   const document = createOpenApiDocument(
     options.title,
@@ -50,16 +57,18 @@ export function createHttpApp(options: {
       showDeveloperTools: "never",
     }),
   );
-  app.all("/*", (c) =>
-    dispatch(
-      c.req.raw,
-      options.versions,
-      options.routes,
-      options.middleware ?? [],
-      options.postOnly === true,
-      batch,
-    ),
-  );
+  app.all("/*", (c) => {
+    const run = () =>
+      dispatch(
+        c.req.raw,
+        options.versions,
+        options.routes,
+        options.middleware ?? [],
+        options.postOnly === true,
+        batch,
+      );
+    return errors ? runWithHttpErrors(errors, run) : run();
+  });
   return app;
 }
 
@@ -72,7 +81,7 @@ async function dispatch(
   batch: boolean,
 ) {
   if (postOnly && request.method !== "POST") {
-    return Response.json(frameworkError("methodNotAllowed"), { status: 405 });
+    return frameworkResponse("methodNotAllowed");
   }
   const url = new URL(request.url);
   const pathname = url.pathname;
@@ -80,15 +89,15 @@ async function dispatch(
   const token = slash === -1 ? pathname.slice(1) : pathname.slice(1, slash);
   const remainder = slash === -1 ? "/" : pathname.slice(slash);
   if (token.length === 0) {
-    return Response.json(frameworkError("notFound"), { status: 404 });
+    return frameworkResponse("notFound");
   }
   const requested = resolveVersionToken(token, versions);
   if (!requested) {
-    return Response.json(frameworkError("unknownVersion"), { status: 404 });
+    return frameworkResponse("unknownVersion");
   }
   if (request.method === "POST" && remainder === "/batch") {
     if (!batch) {
-      return Response.json(frameworkError("notFound"), { status: 404 });
+      return frameworkResponse("notFound");
     }
     return runBatch(
       request,
@@ -108,44 +117,47 @@ async function dispatch(
     requested,
   );
   if (!selected) {
-    return Response.json(frameworkError("notFound"), { status: 404 });
+    return frameworkResponse("notFound");
   }
-  return runMiddleware(
-    [
-      ...middleware.map((definition) => ({
-        definition,
-        allowFields: false,
-      })),
-      ...selected.route.middleware.map((definition) => ({
-        definition,
-        allowFields: true,
-      })),
-    ],
-    {
-      request,
-      version: requested.id,
-      params: selected.params,
-    },
-    async (fields) => {
-      const parsed = await parseRequest(
-        selected.route,
-        selected.params,
-        url,
+  try {
+    return await runMiddleware(
+      [
+        ...middleware.map((definition) => ({
+          definition,
+          allowFields: false,
+        })),
+        ...selected.route.middleware.map((definition) => ({
+          definition,
+          allowFields: true,
+        })),
+      ],
+      {
         request,
-      );
-      if (!parsed.ok) {
-        return Response.json(
-          frameworkError("invalidRequest", { issues: parsed.issues }),
-          { status: 400 },
+        version: requested.id,
+        params: selected.params,
+      },
+      async (fields) => {
+        const parsed = await parseRequest(
+          selected.route,
+          selected.params,
+          url,
+          request,
         );
-      }
-      return selected.route.handle({
-        ...parsed.input,
-        fields,
-        ...requestAccess(request),
-      });
-    },
-  );
+        if (!parsed.ok) {
+          return frameworkResponse("invalidRequest", {
+            issues: parsed.issues,
+          });
+        }
+        return selected.route.handle({
+          ...parsed.input,
+          fields,
+          ...requestAccess(request),
+        });
+      },
+    );
+  } catch {
+    return frameworkResponse("internalError");
+  }
 }
 
 async function parseRequest(

@@ -1,4 +1,3 @@
-import { frameworkError } from "../errors/framework-errors.ts";
 import type { RouteDefinition } from "../route/define.ts";
 import {
   type MiddlewareDefinition,
@@ -8,6 +7,7 @@ import {
   isAfterVersion,
   type VersionDefinition,
 } from "../versioning/define.ts";
+import { frameworkResponse, resolveFrameworkError } from "./errors.ts";
 import { requestAccess } from "./request-access.ts";
 
 const methods = ["get", "post", "put", "patch", "delete"] as const;
@@ -32,10 +32,7 @@ export async function runBatch(
 ) {
   const calls = await readCalls(request);
   if (!calls.ok) {
-    return Response.json(
-      frameworkError("invalidRequest", { issues: calls.issues }),
-      { status: 400 },
-    );
+    return frameworkResponse("invalidRequest", { issues: calls.issues });
   }
   const results = [];
   for (const call of calls.calls) {
@@ -144,10 +141,7 @@ async function runCall(
   call: BatchCall,
 ) {
   if (postOnly && call.method !== "post") {
-    return {
-      status: 405,
-      body: frameworkError("methodNotAllowed"),
-    };
+    return resolveFrameworkError("methodNotAllowed");
   }
   const selected = selectBatchRoute(
     routes,
@@ -157,7 +151,7 @@ async function runCall(
     requested,
   );
   if (!selected) {
-    return { status: 404, body: frameworkError("notFound") };
+    return resolveFrameworkError("notFound");
   }
   try {
     const callReq = callRequest(request, call, token);
@@ -180,10 +174,9 @@ async function runCall(
       async (fields) => {
         const parsed = parseCall(selected.route, call);
         if (!parsed.ok) {
-          return Response.json(
-            frameworkError("invalidRequest", { issues: parsed.issues }),
-            { status: 400 },
-          );
+          return frameworkResponse("invalidRequest", {
+            issues: parsed.issues,
+          });
         }
         return selected.route.handle({
           ...parsed.input,
@@ -194,7 +187,7 @@ async function runCall(
     );
     return await callResult(response);
   } catch {
-    return { status: 500, body: { message: "The call failed." } };
+    return resolveFrameworkError("internalError");
   }
 }
 

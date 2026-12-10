@@ -16,8 +16,9 @@ Returned as JSON on a request. Process keeps serving.
 | 1004 | InvalidResponse  | 500    | Handler result failed response schema        |
 | 1005 | AccessDenied     | 401    | Cloudflare Access rejected the token         |
 | 1006 | MethodNotAllowed | 405    | Service server got a non-POST project method |
+| 1007 | InternalError    | 500    | Uncaught handler or middleware throw         |
 
-Also exported as `frameworkErrors`.
+Also exported as `frameworkErrors`. Override status/body per server with [`defineHttpErrors`](/http-errors).
 
 ## Project errors
 
@@ -55,3 +56,7 @@ Thrown while loading or checking the project. CLI prints a red `ERROR` badge wit
 | 2028 | InvalidRepositorySql   | Migration unreadable for generate         |
 | 2029 | InvalidRepositoryFile  | Bad `keja.repositories.ts`                |
 | 2030 | InvalidRoute           | Bad method, path, name, or schema         |
+| 2031 | InvalidJob             | Bad job name or schedule                  |
+| 2032 | InvalidJobFile         | Job file exports no `defineJob`           |
+| 2033 | DuplicateJob           | Two jobs share the same name              |
+| 2034 | InvalidErrorsFile      | `_errors.ts` is not `defineHttpErrors`    |

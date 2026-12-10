@@ -3,6 +3,10 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { projectError } from "../errors/framework-errors.ts";
+import type { HttpErrorsDefinition } from "../http/errors.ts";
+import { defineHttpErrors, isHttpErrors } from "../http/errors.ts";
+import type { JobDefinition } from "../job/define.ts";
+import { loadJobs } from "../job/load.ts";
 import { isRoute, type RouteDefinition } from "../route/define.ts";
 import {
   type MiddlewareDefinition,
@@ -31,8 +35,11 @@ export type LoadedProject = {
   versions: VersionDefinition[];
   publicRoutes: RouteDefinition[];
   publicMiddleware: MiddlewareDefinition<object>[];
+  publicErrors: HttpErrorsDefinition;
   serviceRoutes: RouteDefinition[];
   serviceMiddleware: MiddlewareDefinition<object>[];
+  serviceErrors: HttpErrorsDefinition;
+  jobs: JobDefinition[];
 };
 
 export async function loadProject(
@@ -68,8 +75,11 @@ export async function loadProject(
     versions: versioning.default.versions,
     publicRoutes: await loadRoutes(publicDirectory, generation),
     publicMiddleware: await loadServerMiddleware(publicDirectory, generation),
+    publicErrors: await loadServerErrors(publicDirectory, generation),
     serviceRoutes: await loadRoutes(serviceDirectory, generation),
     serviceMiddleware: await loadServerMiddleware(serviceDirectory, generation),
+    serviceErrors: await loadServerErrors(serviceDirectory, generation),
+    jobs: await loadJobs(paths.jobs, generation),
   };
 }
 
@@ -116,6 +126,21 @@ async function loadServerMiddleware(directory: string, generation?: string) {
   return exported;
 }
 
+async function loadServerErrors(directory: string, generation?: string) {
+  const file = path.join(directory, "_errors.ts");
+  if (!existsSync(file)) {
+    return defineHttpErrors();
+  }
+  const loaded = await import(projectHref(file, generation));
+  if (!isHttpErrors(loaded.default)) {
+    throw projectError(
+      "invalidErrorsFile",
+      `${file} must default-export defineHttpErrors(...)`,
+    );
+  }
+  return loaded.default;
+}
+
 export function routesFromModule(module: object) {
   const record = module as Record<string, unknown>;
   const names = Object.keys(record).filter((name) => name !== "default");
@@ -159,6 +184,9 @@ async function walk(directory: string, prefix: string): Promise<string[]> {
 function isServerMiddlewareFile(file: string) {
   const normalized = file.replaceAll("\\", "/");
   return (
-    normalized === "_middleware.ts" || normalized.endsWith("/_middleware.ts")
+    normalized === "_middleware.ts" ||
+    normalized.endsWith("/_middleware.ts") ||
+    normalized === "_errors.ts" ||
+    normalized.endsWith("/_errors.ts")
   );
 }
