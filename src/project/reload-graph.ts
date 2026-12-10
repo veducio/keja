@@ -60,6 +60,10 @@ export function projectDependenciesOutsideRoot() {
   return [...outsideProject];
 }
 
+export function loadKejaModuleSource(file: string) {
+  return rewriteRelativeSpecifiers(readFileSync(file, "utf8"), file);
+}
+
 function installPlugin() {
   if (pluginInstalled) {
     return;
@@ -101,7 +105,7 @@ function installPlugin() {
           return null;
         }
         return {
-          contents: readFileSync(file, "utf8"),
+          contents: loadKejaModuleSource(file),
           loader: loaderFor(file),
         };
       });
@@ -144,6 +148,35 @@ function loaderFor(file: string) {
     return "json" as const;
   }
   return "ts" as const;
+}
+
+function rewriteRelativeSpecifiers(contents: string, importerFile: string) {
+  return contents.replace(
+    /(from\s+|import\s*\(\s*|import\s+)(["'])(\.{1,2}(?:[\\/][^"']*)?)\2/g,
+    (match, prefix: string, quote: string, specifier: string) => {
+      const rewritten = withResolvedExtension(importerFile, specifier);
+      if (rewritten === specifier) {
+        return match;
+      }
+      return `${prefix}${quote}${rewritten}${quote}`;
+    },
+  );
+}
+
+function withResolvedExtension(importerFile: string, specifier: string) {
+  const bare = specifier.split("?")[0] ?? specifier;
+  const query = specifier.slice(bare.length);
+  const base = path.resolve(path.dirname(importerFile), bare);
+  const resolved = resolveRelativeFile(base);
+  if (
+    !fileExists(resolved) ||
+    resolved === base ||
+    !resolved.startsWith(base)
+  ) {
+    return specifier;
+  }
+  const suffix = resolved.slice(base.length).replaceAll("\\", "/");
+  return `${bare}${suffix}${query}`;
 }
 
 function isRelativeSpecifier(specifier: string) {

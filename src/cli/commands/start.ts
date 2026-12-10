@@ -1,5 +1,5 @@
 import { defineCommand } from "citty";
-import { runProject } from "./../run-project.ts";
+import { runProject } from "../run-project.ts";
 
 export const start = defineCommand({
   meta: {

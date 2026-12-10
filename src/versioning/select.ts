@@ -2,7 +2,7 @@ import type { RouteDefinition } from "../route/define.ts";
 import {
   isAfterVersion,
   type VersionDefinition,
-} from "../versioning/define.ts";
+} from "./define.ts";
 
 export function matchPath(pattern: string, pathname: string) {
   const expected = segments(pattern);
