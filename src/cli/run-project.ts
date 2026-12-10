@@ -23,9 +23,7 @@ export function printServers(servers: Awaited<ReturnType<typeof listen>>) {
   printIdentity(
     servers.identity,
     servers.argus.enabled ? servers.argus : null,
-    servers.vault.enabled
-      ? { address: servers.vault.address, mount: servers.vault.mount }
-      : null,
+    servers.vault.enabled ? { address: servers.vault.address } : null,
   );
   printDatabase(servers.database);
   printAddresses(

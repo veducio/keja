@@ -18,7 +18,6 @@ export type VaultClientOptions = {
   address?: string;
   token?: string;
   namespace?: string;
-  mount?: string;
   fetch?: (url: string, init?: RequestInit) => Promise<Response>;
 };
 
@@ -58,16 +57,13 @@ export function createVault(options: VaultClientOptions = {}) {
     "VAULT_TOKEN",
   );
   const namespace = options.namespace ?? envValue("VAULT_NAMESPACE");
-  const mount = secretMount(
-    options.mount ?? envValue("VAULT_KV_MOUNT") ?? "secret",
-  );
   const fetchImpl = options.fetch ?? fetch;
   const headers = () => vaultHeaders(token, namespace);
   return {
     async secret<
       Data extends Record<string, unknown> = Record<string, unknown>,
     >(path: string) {
-      const secretPath = normalizePath(path);
+      const { mount, secretPath } = splitSecretPath(path);
       const response = await fetchImpl(
         `${address}/v1/${mount}/data/${secretPath}`,
         {
@@ -132,7 +128,6 @@ export function openVault(feature: string) {
     address: settings.address,
     token: settings.token,
     namespace: settings.namespace ?? undefined,
-    mount: settings.mount,
     fetch: state.fetch,
   });
 }
@@ -166,7 +161,6 @@ export function vaultSecret<
       address: state.active.address,
       token: state.active.token,
       namespace: state.active.namespace ?? undefined,
-      mount: state.active.mount,
       fetch: state.fetch,
     }).secret<Data>(path);
   }
@@ -197,16 +191,23 @@ function secretMount(value: string) {
   return mount;
 }
 
-function normalizePath(path: string) {
+function splitSecretPath(path: string) {
   const cleaned = path.trim().replace(/^\/+|\/+$/g, "");
   const parts = cleaned.split("/");
   if (
     !cleaned ||
+    parts.length < 2 ||
     parts.some((part) => part.length === 0 || part === "." || part === "..")
   ) {
     throw new VaultError(`invalid Vault secret path: ${path}`);
   }
-  return parts.map((part) => encodeURIComponent(part)).join("/");
+  return {
+    mount: secretMount(parts[0]!),
+    secretPath: parts
+      .slice(1)
+      .map((part) => encodeURIComponent(part))
+      .join("/"),
+  };
 }
 
 async function vaultSend<Data>(

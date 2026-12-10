@@ -56,7 +56,6 @@ describe("grant", () => {
         address: "https://vault.example",
         token: "s.token",
         namespace: "apps",
-        mount: "secret",
       },
       async (url, init) => {
         const body = init?.body ? JSON.parse(String(init.body)) : null;
@@ -144,7 +143,6 @@ describe("grant", () => {
         address: "https://vault.example",
         token: "s.token",
         namespace: null,
-        mount: "secret",
       },
       async (url) => {
         if (url.endsWith("/v1/auth/token/lookup-self")) {
