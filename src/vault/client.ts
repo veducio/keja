@@ -194,6 +194,7 @@ function secretMount(value: string) {
 function splitSecretPath(path: string) {
   const cleaned = path.trim().replace(/^\/+|\/+$/g, "");
   const parts = cleaned.split("/");
+  const mount = parts[0] ?? "";
   if (
     !cleaned ||
     parts.length < 2 ||
@@ -202,7 +203,7 @@ function splitSecretPath(path: string) {
     throw new VaultError(`invalid Vault secret path: ${path}`);
   }
   return {
-    mount: secretMount(parts[0]!),
+    mount: secretMount(mount),
     secretPath: parts
       .slice(1)
       .map((part) => encodeURIComponent(part))

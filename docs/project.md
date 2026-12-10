@@ -112,16 +112,16 @@ Address and token are required when enabled. KV mount is taken from the first se
 
 ### `grants`
 
-| Field           | Default / env  | Description                              |
-| --------------- | -------------- | ---------------------------------------- |
-| `enabled`       | —              | Required boolean                         |
-| `mode`          | `transit`      | `transit` or `secret`                    |
-| `max_exp`       | `900`          | Max `grant({ exp })` lifetime in seconds |
-| `transit_key`   | —              | Required for `transit`                   |
-| `transit_mount` | `transit`      | Vault Transit mount                      |
-| `secret`        | `GRANT_SECRET` | HS256 secret for `secret` mode           |
+| Field           | Default / env  | Description                                       |
+| --------------- | -------------- | ------------------------------------------------- |
+| `enabled`       | —              | Required boolean                                  |
+| `mode`          | `transit`      | `transit` or `secret`                             |
+| `max_exp`       | `900`          | Max `grant({ exp })` lifetime in seconds          |
+| `transit_key`   | —              | Required for `transit`                            |
+| `transit_mount` | `transit`      | Vault Transit mount                               |
+| `secret`        | `GRANT_SECRET` | HS256 secret for `secret` mode                    |
 | `secret_vault`  | omit           | KV path `mount/...` alternative to `secret` / env |
-| `secret_field`  | `secret`       | Field inside the KV secret               |
+| `secret_field`  | `secret`       | Field inside the KV secret                        |
 
 `mode: "transit"` and `secret_vault` require Vault enabled. For `secret` mode, one of `secret`, `GRANT_SECRET`, or `secret_vault` is required.
 

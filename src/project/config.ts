@@ -472,6 +472,7 @@ function vaultName(value: string, field: string) {
 function secretVaultPath(value: string) {
   const cleaned = value.trim().replace(/^\/+|\/+$/g, "");
   const parts = cleaned.split("/");
+  const mount = parts[0] ?? "";
   if (
     !cleaned ||
     parts.length < 2 ||
@@ -482,7 +483,7 @@ function secretVaultPath(value: string) {
       "keja.config.ts grants.secret_vault must be a Vault secret path",
     );
   }
-  vaultName(parts[0]!, "grants.secret_vault");
+  vaultName(mount, "grants.secret_vault");
   return cleaned;
 }
 
