@@ -87,7 +87,7 @@ export function formatIdentity(
   identity: { name: string; public: string[]; service: string[] },
   argus?: { url: string; env: string } | null,
   color = false,
-  vault?: { address: string; mount: string } | null,
+  vault?: { address: string } | null,
 ) {
   const style = ink(color);
   const row = (label: string, value: string) =>
@@ -101,7 +101,7 @@ export function formatIdentity(
     lines.push(row("Argus", `${argus.url} (${argus.env})`));
   }
   if (vault) {
-    lines.push(row("Vault", `${vault.address} (${vault.mount})`));
+    lines.push(row("Vault", vault.address));
   }
   return `\n${lines.join("\n")}\n`;
 }
@@ -109,7 +109,7 @@ export function formatIdentity(
 export function printIdentity(
   identity: { name: string; public: string[]; service: string[] },
   argus?: { url: string; env: string } | null,
-  vault?: { address: string; mount: string } | null,
+  vault?: { address: string } | null,
 ) {
   console.log(
     formatIdentity(identity, argus, process.stdout.isTTY === true, vault),

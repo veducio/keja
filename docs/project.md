@@ -101,28 +101,27 @@ If `name` is omitted, Keja reads `package.json` and drops a scope (`@org/billing
 
 Config values win over environment variables.
 
-| Field       | Default / env                   | Description                  |
-| ----------- | ------------------------------- | ---------------------------- |
-| `enabled`   | —                               | Required boolean             |
-| `address`   | `VAULT_ADDR`                    | Absolute Vault URL           |
-| `token`     | `VAULT_TOKEN`                   | `X-Vault-Token`              |
-| `namespace` | `VAULT_NAMESPACE`, or omit      | `X-Vault-Namespace` when set |
-| `mount`     | `VAULT_KV_MOUNT`, else `secret` | KV v2 mount                  |
+| Field       | Default / env              | Description                  |
+| ----------- | -------------------------- | ---------------------------- |
+| `enabled`   | —                          | Required boolean             |
+| `address`   | `VAULT_ADDR`               | Absolute Vault URL           |
+| `token`     | `VAULT_TOKEN`              | `X-Vault-Token`              |
+| `namespace` | `VAULT_NAMESPACE`, or omit | `X-Vault-Namespace` when set |
 
-Address and token are required when enabled.
+Address and token are required when enabled. KV mount is taken from the first segment of each secret path (`mount/...`).
 
 ### `grants`
 
-| Field           | Default / env  | Description                              |
-| --------------- | -------------- | ---------------------------------------- |
-| `enabled`       | —              | Required boolean                         |
-| `mode`          | `transit`      | `transit` or `secret`                    |
-| `max_exp`       | `900`          | Max `grant({ exp })` lifetime in seconds |
-| `transit_key`   | —              | Required for `transit`                   |
-| `transit_mount` | `transit`      | Vault Transit mount                      |
-| `secret`        | `GRANT_SECRET` | HS256 secret for `secret` mode           |
-| `secret_vault`  | omit           | KV path alternative to `secret` / env    |
-| `secret_field`  | `secret`       | Field inside the KV secret               |
+| Field           | Default / env  | Description                                       |
+| --------------- | -------------- | ------------------------------------------------- |
+| `enabled`       | —              | Required boolean                                  |
+| `mode`          | `transit`      | `transit` or `secret`                             |
+| `max_exp`       | `900`          | Max `grant({ exp })` lifetime in seconds          |
+| `transit_key`   | —              | Required for `transit`                            |
+| `transit_mount` | `transit`      | Vault Transit mount                               |
+| `secret`        | `GRANT_SECRET` | HS256 secret for `secret` mode                    |
+| `secret_vault`  | omit           | KV path `mount/...` alternative to `secret` / env |
+| `secret_field`  | `secret`       | Field inside the KV secret                        |
 
 `mode: "transit"` and `secret_vault` require Vault enabled. For `secret` mode, one of `secret`, `GRANT_SECRET`, or `secret_vault` is required.
 
@@ -147,7 +146,6 @@ Address and token are required when enabled.
 | `VAULT_ADDR`             | when Vault enabled and `address` omitted                    | Vault base URL                                            |
 | `VAULT_TOKEN`            | when Vault enabled and `token` omitted                      | Vault token                                               |
 | `VAULT_NAMESPACE`        | no                                                          | Vault namespace                                           |
-| `VAULT_KV_MOUNT`         | no                                                          | KV mount (default `secret`)                               |
 | `GRANT_SECRET`           | when grants `secret` mode without `secret` / `secret_vault` | HS256 secret                                              |
 | `CF_ACCESS_TEAM_DOMAIN`  | when `cloudflareAccess()` omits `team`                      | Access team host or origin                                |
 | `CF_ACCESS_AUD`          | when `cloudflareAccess()` omits `audience`                  | Access audience                                           |

@@ -94,7 +94,6 @@ describe("defineConfig", () => {
           address: "https://vault.example/",
           token: "s.token",
           namespace: "apps",
-          mount: "kv",
         },
       }).vault,
     ).toEqual({
@@ -102,7 +101,6 @@ describe("defineConfig", () => {
       address: "https://vault.example",
       token: "s.token",
       namespace: "apps",
-      mount: "kv",
     });
     expect(defineConfig().vault).toEqual({ enabled: false });
   });

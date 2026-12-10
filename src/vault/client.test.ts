@@ -36,7 +36,7 @@ describe("createVault", () => {
         });
       },
     });
-    await expect(client.secret("apps/keja")).resolves.toEqual({
+    await expect(client.secret("secret/apps/keja")).resolves.toEqual({
       password: "secret",
     });
     expect(calls).toEqual([
@@ -48,15 +48,32 @@ describe("createVault", () => {
     ]);
   });
 
+  it("uses the first path segment as the KV mount", async () => {
+    const urls: string[] = [];
+    const client = createVault({
+      address: "https://vault.example",
+      token: "s.token",
+      fetch: async (url) => {
+        urls.push(url);
+        return Response.json({
+          data: { data: { SERVICE_SECRET: "ok" } },
+        });
+      },
+    });
+    await expect(client.secret("gateway/dev")).resolves.toEqual({
+      SERVICE_SECRET: "ok",
+    });
+    expect(urls).toEqual(["https://vault.example/v1/gateway/data/dev"]);
+  });
+
   it("reports a missing secret without the token", async () => {
     const client = createVault({
       address: "https://vault.example",
       token: "s.token",
-      mount: "kv",
       fetch: async () =>
         Response.json({ errors: ["permission denied"] }, { status: 403 }),
     });
-    await expect(client.secret("apps/keja")).rejects.toThrow(
+    await expect(client.secret("kv/apps/keja")).rejects.toThrow(
       "Vault rejected kv/apps/keja with status 403: permission denied",
     );
     await expect(
@@ -64,8 +81,20 @@ describe("createVault", () => {
         address: "https://vault.example",
         token: "s.token",
         fetch: async () => new Response(null, { status: 404 }),
-      }).secret("missing"),
+      }).secret("secret/missing"),
     ).rejects.toThrow(VaultError);
+  });
+
+  it("rejects paths without a mount segment", async () => {
+    const client = createVault({
+      address: "https://vault.example",
+      token: "s.token",
+      fetch: async () =>
+        Response.json({ data: { data: { password: "secret" } } }),
+    });
+    await expect(client.secret("dev")).rejects.toThrow(
+      "invalid Vault secret path: dev",
+    );
   });
 
   it("requires an address and a token", () => {
@@ -84,7 +113,6 @@ describe("createVault", () => {
         address: "https://vault.example",
         token: "s.token",
         namespace: null,
-        mount: "secret",
       },
       async (url) => {
         urls.push(url);
@@ -94,7 +122,7 @@ describe("createVault", () => {
         return Response.json({ data: { data: { password: "secret" } } });
       },
     );
-    await expect(vaultSecret("apps/keja")).resolves.toEqual({
+    await expect(vaultSecret("secret/apps/keja")).resolves.toEqual({
       password: "secret",
     });
     expect(urls[0]).toBe("https://vault.example/v1/auth/token/lookup-self");
@@ -107,7 +135,6 @@ describe("createVault", () => {
           address: "https://vault.example",
           token: "s.token",
           namespace: null,
-          mount: "secret",
         },
         async () =>
           Response.json({ errors: ["permission denied"] }, { status: 403 }),
@@ -115,7 +142,7 @@ describe("createVault", () => {
     ).rejects.toThrow(
       "Vault rejected auth/token/lookup-self with status 403: permission denied",
     );
-    expect(() => vaultSecret("apps/keja")).toThrow(
+    expect(() => vaultSecret("secret/apps/keja")).toThrow(
       "vaultSecret requires vault",
     );
   });

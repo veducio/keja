@@ -49,7 +49,6 @@ export type VaultSettings = {
   address: string;
   token: string;
   namespace: string | null;
-  mount: string;
 };
 
 export type VaultConfigInput = {
@@ -57,7 +56,6 @@ export type VaultConfigInput = {
   address?: string;
   token?: string;
   namespace?: string;
-  mount?: string;
 };
 
 export type VaultConfig =
@@ -344,7 +342,6 @@ function configVault(value: VaultConfigInput | undefined): VaultConfig {
       "token",
     ),
     namespace: optionalText(namespace, "vault.namespace", "namespace"),
-    mount: vaultMount(value.mount ?? configEnv("VAULT_KV_MOUNT") ?? "secret"),
   };
 }
 
@@ -461,10 +458,6 @@ function absoluteHttpUrl(value: unknown, field: string) {
   );
 }
 
-function vaultMount(value: string) {
-  return vaultName(value, "vault.mount");
-}
-
 function vaultName(value: string, field: string) {
   const name = value.trim().replace(/^\/+|\/+$/g, "");
   if (!/^[A-Za-z0-9_-]+$/.test(name)) {
@@ -479,8 +472,10 @@ function vaultName(value: string, field: string) {
 function secretVaultPath(value: string) {
   const cleaned = value.trim().replace(/^\/+|\/+$/g, "");
   const parts = cleaned.split("/");
+  const mount = parts[0] ?? "";
   if (
     !cleaned ||
+    parts.length < 2 ||
     parts.some((part) => part.length === 0 || part === "." || part === "..")
   ) {
     throw projectError(
@@ -488,6 +483,7 @@ function secretVaultPath(value: string) {
       "keja.config.ts grants.secret_vault must be a Vault secret path",
     );
   }
+  vaultName(mount, "grants.secret_vault");
   return cleaned;
 }
 
@@ -567,8 +563,7 @@ function hasVault(value: object) {
     (vault.enabled === false ||
       (vault.enabled === true &&
         typeof vault.address === "string" &&
-        typeof vault.token === "string" &&
-        typeof vault.mount === "string"))
+        typeof vault.token === "string"))
   );
 }
 

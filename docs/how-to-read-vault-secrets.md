@@ -26,12 +26,11 @@ VAULT_TOKEN=s.token
 export default defineConfig({
   vault: {
     enabled: true,
-    mount: "secret",
   },
 });
 ```
 
-Or set `address` and `token` in config (config wins over env). Optional: `namespace`, `VAULT_NAMESPACE`, `VAULT_KV_MOUNT`.
+Or set `address` and `token` in config (config wins over env). Optional: `namespace`, `VAULT_NAMESPACE`.
 
 Restart after enabling Vault. Startup calls token lookup; failure stops listen.
 
@@ -40,11 +39,11 @@ Restart after enabling Vault. Startup calls token lookup; failure stops listen.
 ```ts
 import { vaultSecret } from "@veducio/keja";
 
-const secret = await vaultSecret("apps/keja");
+const secret = await vaultSecret("secret/apps/keja");
 const password = secret.password;
 ```
 
-With mount `secret`, that path maps to `/v1/secret/data/apps/keja`.
+The first path segment is the KV mount. `secret/apps/keja` maps to `/v1/secret/data/apps/keja`.
 
 ### 3. Optional: a separate client
 
@@ -54,9 +53,8 @@ import { createVault } from "@veducio/keja";
 const client = createVault({
   address: "https://vault.example",
   token: "s.token",
-  mount: "secret",
 });
-const secret = await client.secret("apps/keja");
+const secret = await client.secret("secret/apps/keja");
 ```
 
 ## Done
