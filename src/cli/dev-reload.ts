@@ -31,6 +31,7 @@ export function watchDirectories(
     root,
     paths.public,
     paths.service,
+    paths.jobs,
     path.dirname(paths.versioning),
   ];
   if (paths.config) {

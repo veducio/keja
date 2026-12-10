@@ -63,13 +63,14 @@ export function formatProjectPaths(
     versioning: string;
     public: string;
     service: string;
+    jobs: string;
   },
   color = false,
 ) {
   const style = ink(color);
   const row = (label: string, value: string) =>
     `  ${style.dim(`- ${label.padEnd(10)}`)} ${value}`;
-  return `\n${row("Config", paths.config ?? "defaults")}\n${row("Versioning", paths.versioning)}\n${row("Public", paths.public)}\n${row("Service", paths.service)}\n`;
+  return `\n${row("Config", paths.config ?? "defaults")}\n${row("Versioning", paths.versioning)}\n${row("Public", paths.public)}\n${row("Service", paths.service)}\n${row("Jobs", paths.jobs)}\n`;
 }
 
 export function printProjectPaths(paths: {
@@ -77,6 +78,7 @@ export function printProjectPaths(paths: {
   versioning: string;
   public: string;
   service: string;
+  jobs: string;
 }) {
   console.log(formatProjectPaths(paths, process.stdout.isTTY === true));
 }

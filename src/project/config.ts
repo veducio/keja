@@ -10,6 +10,7 @@ const defaultConfig = {
   versioning: "keja.versioning.ts",
   public_path: "src/public",
   service_path: "src/service",
+  jobs_path: "src/jobs",
 };
 
 export type ArgusSettings = {
@@ -101,6 +102,7 @@ export type KejaConfigInput = {
   versioning?: string;
   public_path?: string;
   service_path?: string;
+  jobs_path?: string;
   argus?: ArgusConfigInput;
   db?: DatabaseConfigInput;
   vault?: VaultConfigInput;
@@ -113,6 +115,7 @@ export type KejaConfig = {
   versioning: string;
   public_path: string;
   service_path: string;
+  jobs_path: string;
   argus: ArgusConfig;
   database: DatabaseConfig;
   vault: VaultConfig;
@@ -138,6 +141,11 @@ export function defineConfig(input: KejaConfigInput = {}) {
       defaultConfig.service_path,
       "service_path",
     ),
+    jobs_path: configPath(
+      input.jobs_path,
+      defaultConfig.jobs_path,
+      "jobs_path",
+    ),
     argus: configArgus(input.argus),
     database: configDatabase(input.db),
     vault: configVault(input.vault),
@@ -156,6 +164,7 @@ export function isConfig(value: unknown): value is KejaConfig {
     hasPath(value, "versioning") &&
     hasPath(value, "public_path") &&
     hasPath(value, "service_path") &&
+    hasPath(value, "jobs_path") &&
     hasName(value) &&
     hasArgus(value) &&
     hasDatabase(value) &&
@@ -170,6 +179,7 @@ export type ProjectPaths = {
   versioning: string;
   public: string;
   service: string;
+  jobs: string;
 };
 
 export type LoadedConfig = ProjectPaths & {
@@ -186,6 +196,7 @@ export function resolveProjectPaths(root: string, config: KejaConfig) {
     versioning: path.resolve(root, config.versioning),
     public: path.resolve(root, config.public_path),
     service: path.resolve(root, config.service_path),
+    jobs: path.resolve(root, config.jobs_path),
   };
 }
 

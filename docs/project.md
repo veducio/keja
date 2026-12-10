@@ -14,13 +14,14 @@ keja.config.ts
 keja.repositories.ts
 src/public/
 src/service/
+src/jobs/
 src/db/repositories.ts
 migrations/
 seed/
 .env
 ```
 
-Paths for versioning, public routes, and service routes are configurable. Migrations and seed folders apply when the database is enabled.
+Paths for versioning, public routes, service routes, and jobs are configurable. Migrations and seed folders apply when the database is enabled. The jobs folder is optional; a missing folder means no jobs.
 
 ## `defineVersions`
 
@@ -43,6 +44,7 @@ export default defineConfig({
   versioning: "keja.versioning.ts",
   public_path: "src/public",
   service_path: "src/service",
+  jobs_path: "src/jobs",
   db: { enabled: true, migrations: "migrations" },
   argus: {
     enabled: true,
@@ -61,17 +63,18 @@ export default defineConfig({
 
 ### Top level
 
-| Field          | Default                           | Description                     |
-| -------------- | --------------------------------- | ------------------------------- |
-| `name`         | package name, then directory name | Identity and Argus catalog name |
-| `versioning`   | `keja.versioning.ts`              | Version catalog path            |
-| `public_path`  | `src/public`                      | Public route folder             |
-| `service_path` | `src/service`                     | Service route folder            |
-| `db`           | `{ enabled: false }`              | Postgres                        |
-| `argus`        | `{ enabled: false }`              | Service registry                |
-| `vault`        | `{ enabled: false }`              | Vault KV client                 |
-| `grants`       | `{ enabled: false }`              | Grant JWTs                      |
-| `batch`        | `{ enabled: true }`               | `POST /{version}/batch`         |
+| Field          | Default                           | Description                      |
+| -------------- | --------------------------------- | -------------------------------- |
+| `name`         | package name, then directory name | Identity and Argus catalog name  |
+| `versioning`   | `keja.versioning.ts`              | Version catalog path             |
+| `public_path`  | `src/public`                      | Public route folder              |
+| `service_path` | `src/service`                     | Service route folder             |
+| `jobs_path`    | `src/jobs`                        | Background job folder (optional) |
+| `db`           | `{ enabled: false }`              | Postgres                         |
+| `argus`        | `{ enabled: false }`              | Service registry                 |
+| `vault`        | `{ enabled: false }`              | Vault KV client                  |
+| `grants`       | `{ enabled: false }`              | Grant JWTs                       |
+| `batch`        | `{ enabled: true }`               | `POST /{version}/batch`          |
 
 If `name` is omitted, Keja reads `package.json` and drops a scope (`@org/billing` → `billing`). With no package name, the directory name is used.
 

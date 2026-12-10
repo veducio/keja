@@ -7,6 +7,7 @@ import { readOpenApiServers, readRequiredEnv } from "../env/required-env.ts";
 import { DependencyNotMet, projectError } from "../errors/framework-errors.ts";
 import { connectGrants, setGrants } from "../grant/settings.ts";
 import { createHttpApp } from "../http/create-app.ts";
+import { startJobScheduler } from "../job/runtime.ts";
 import { type LoadedProject, loadProject } from "../project/load.ts";
 import { formatSelfTest, runSelfTest } from "../self-test/run.ts";
 import { connectVault, setVault } from "../vault/client.ts";
@@ -28,7 +29,9 @@ export {
 export type { Grant } from "../grant/grant.ts";
 export { grant, verifyGrant } from "../grant/grant.ts";
 export type { CookieOptions } from "../http/cookies.ts";
+export { defineHttpErrors } from "../http/errors.ts";
 export { KejaResponse } from "../http/response.ts";
+export { defineJob } from "../job/define.ts";
 export { defineConfig } from "../project/config.ts";
 export { defineRepositories } from "../repository/define.ts";
 export { repository } from "../repository/runtime.ts";
@@ -134,6 +137,7 @@ export async function listen(
       lead: false,
     });
   }
+  let jobs = startJobScheduler(project.jobs);
   return {
     publicServer,
     serviceServer,
@@ -143,10 +147,12 @@ export async function listen(
     vault: project.vault,
     database: project.database.enabled ? { connected: true as const } : null,
     reload(next: LoadedProject) {
+      jobs.stop();
       swapProjectHandlers(
         { publicServer, serviceServer },
         mountProject(root, next, env, openApiServers),
       );
+      jobs = startJobScheduler(next.jobs);
     },
   };
 }
@@ -174,6 +180,7 @@ function mountProject(
       versions: project.versions,
       routes: project.publicRoutes,
       middleware: project.publicMiddleware,
+      errors: project.publicErrors,
       server: openApiServers.openapiServer,
       identity,
       batch: project.batch.enabled,
@@ -183,6 +190,7 @@ function mountProject(
       versions: project.versions,
       routes: project.serviceRoutes,
       middleware: project.serviceMiddleware,
+      errors: project.serviceErrors,
       server: openApiServers.openapiServiceServer,
       identity,
       postOnly: true,

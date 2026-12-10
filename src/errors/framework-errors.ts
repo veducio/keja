@@ -36,6 +36,12 @@ export const frameworkErrors = {
     description: "The service server only accepts POST.",
     tip: "Send the service request as POST.",
   },
+  internalError: {
+    code: 1007,
+    name: "InternalError",
+    description: "The handler or middleware threw an unexpected error.",
+    tip: "Fix the throw, or override internalError in _errors.ts.",
+  },
 } as const;
 
 export function frameworkError<Extra extends Record<string, unknown>>(
@@ -97,6 +103,13 @@ export const projectErrors = {
     description: "A server middleware file does not export middleware.",
     tip: "Default-export defineMiddleware(...) or an array of them.",
   },
+  invalidErrorsFile: {
+    scope: projectScope,
+    code: 2034,
+    name: "InvalidErrorsFile",
+    description: "A server errors file does not export HTTP error overrides.",
+    tip: "Default-export defineHttpErrors(...).",
+  },
   invalidVersionId: {
     scope: projectScope,
     code: 2008,
@@ -132,6 +145,27 @@ export const projectErrors = {
     description:
       "A route definition has a method, path, or schema Keja cannot use.",
     tip: "Use get, post, put, patch, or delete, a path that starts with /, and Zod schemas.",
+  },
+  invalidJob: {
+    scope: projectScope,
+    code: 2031,
+    name: "InvalidJob",
+    description: "A job definition has a name or schedule Keja cannot use.",
+    tip: "Set a non-empty name and exactly one of every or cron.",
+  },
+  invalidJobFile: {
+    scope: projectScope,
+    code: 2032,
+    name: "InvalidJobFile",
+    description: "A job file does not export a job.",
+    tip: "Export defineJob(...) by name, or as the default export.",
+  },
+  duplicateJob: {
+    scope: projectScope,
+    code: 2033,
+    name: "DuplicateJob",
+    description: "Two jobs use the same name.",
+    tip: "Give each job a unique name.",
   },
   invalidConfigFile: {
     scope: projectScope,

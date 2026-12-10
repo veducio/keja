@@ -67,8 +67,9 @@ Keja walks the public and service folders recursively.
 | -------------------- | ------------------------------ |
 | `*.ts` route modules | `*.test.ts`                    |
 |                      | `_middleware.ts` (not a route) |
+|                      | `_errors.ts` (not a route)     |
 
-Only `_middleware.ts` directly inside the public or service root is loaded as server middleware. Nested `_middleware.ts` files are ignored.
+Only `_middleware.ts` / `_errors.ts` directly inside the public or service root are loaded. Nested copies are ignored.
 
 A module may export several routes. Default export first, then other named `defineRoute` exports. Non-route exports are ignored. Zero routes → project error `2006`. Duplicate method+path+version → `2002`. Version missing from catalog → `2001`.
 

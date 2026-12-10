@@ -1,5 +1,6 @@
 import type { ZodType } from "zod";
-import { frameworkError, projectError } from "../errors/framework-errors.ts";
+import { projectError } from "../errors/framework-errors.ts";
+import { resolveFrameworkError } from "../http/errors.ts";
 import { type KejaResponse, kejaJson } from "../http/response.ts";
 import { readVersionNumber, type VersionId } from "../versioning/define.ts";
 import { isMiddleware, type MiddlewareDefinition } from "./middleware.ts";
@@ -230,10 +231,10 @@ export function defineRoute<
           ...(fixed.const ?? {}),
         });
         if (!parsed.success) {
-          return kejaJson(
-            frameworkError("invalidResponse", { issues: parsed.error.issues }),
-            { status: 500 },
-          );
+          const resolved = resolveFrameworkError("invalidResponse", {
+            issues: parsed.error.issues,
+          });
+          return kejaJson(resolved.body, { status: resolved.status });
         }
         return kejaJson(parsed.data, { status: defined.code });
       },

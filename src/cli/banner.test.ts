@@ -72,9 +72,10 @@ describe("projectLabel", () => {
         versioning: "C:/app/keja.versioning.ts",
         public: "C:/app/src/public",
         service: "C:/app/src/service",
+        jobs: "C:/app/src/jobs",
       }),
     ).toBe(
-      "\n  - Config     C:/app/keja.config.ts\n  - Versioning C:/app/keja.versioning.ts\n  - Public     C:/app/src/public\n  - Service    C:/app/src/service\n",
+      "\n  - Config     C:/app/keja.config.ts\n  - Versioning C:/app/keja.versioning.ts\n  - Public     C:/app/src/public\n  - Service    C:/app/src/service\n  - Jobs       C:/app/src/jobs\n",
     );
     expect(
       formatProjectPaths({
@@ -82,6 +83,7 @@ describe("projectLabel", () => {
         versioning: "C:/app/keja.versioning.ts",
         public: "C:/app/src/public",
         service: "C:/app/src/service",
+        jobs: "C:/app/src/jobs",
       }),
     ).toContain("- Config     defaults");
   });

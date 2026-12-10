@@ -14,6 +14,7 @@ describe("collectRouteFiles", () => {
       recursive: true,
     });
     writeFileSync(path.join(publicDirectory, "_middleware.ts"), "");
+    writeFileSync(path.join(publicDirectory, "_errors.ts"), "");
     writeFileSync(path.join(publicDirectory, "orgs", "_middleware.ts"), "");
     writeFileSync(
       path.join(publicDirectory, "orgs", "teams", "members.ts"),
