@@ -2,7 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { freshImportUrl, resolveProjectImport } from "./reload-graph.ts";
+import {
+  freshImportUrl,
+  loadKejaModuleSource,
+  resolveProjectImport,
+} from "./reload-graph.ts";
 
 describe("project reload imports", () => {
   const root = path.resolve("keja-app");
@@ -65,6 +69,41 @@ describe("project reload imports", () => {
     const file = path.join(root, "src", "schema.ts");
     expect(resolved?.path).toBe(`${file}?keja=4`);
     expect(resolved?.file).toBe(file);
+  });
+
+  it("keeps an explicit extension and adds one when the import omits it", () => {
+    const project = mkdtempSync(path.join(tmpdir(), "keja-reload-"));
+    const hydra = path.join(project, "src", "integrations", "hydra.ts");
+    const clients = path.join(project, "src", "common", "oauthclients.ts");
+    const job = path.join(project, "src", "jobs", "register.ts");
+    mkdirSync(path.dirname(hydra), { recursive: true });
+    mkdirSync(path.dirname(clients), { recursive: true });
+    mkdirSync(path.dirname(job), { recursive: true });
+    writeFileSync(hydra, "export const hydra = {}\n");
+    writeFileSync(clients, "export const clients = {}\n");
+    writeFileSync(
+      job,
+      [
+        'import { defineJob } from "@veducio/keja";',
+        'import { hydra } from "../integrations/hydra";',
+        'import { clients } from "../common/oauthclients.ts";',
+        "export default defineJob;",
+        "",
+      ].join("\n"),
+    );
+    try {
+      expect(loadKejaModuleSource(job)).toBe(
+        [
+          'import { defineJob } from "@veducio/keja";',
+          'import { hydra } from "../integrations/hydra.ts";',
+          'import { clients } from "../common/oauthclients.ts";',
+          "export default defineJob;",
+          "",
+        ].join("\n"),
+      );
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
   });
 
   it("leaves package imports cached", () => {
