@@ -103,6 +103,10 @@ export function frameworkResponse(
   return Response.json(resolved.body, { status: resolved.status });
 }
 
+export function logRuntimeError(method: string, path: string, error: unknown) {
+  console.error(`${method.toUpperCase()} ${path}`, error);
+}
+
 const emptyErrors = defineHttpErrors({});
 
 function activeHttpErrors() {

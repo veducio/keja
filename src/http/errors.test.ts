@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { cloudflareAccess } from "../access/cloudflare.ts";
 import { frameworkErrors } from "../errors/framework-errors.ts";
@@ -115,9 +115,55 @@ describe("http error overrides", () => {
       ],
       errors,
     });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const result = await app.request("/v1/boom");
     expect(result.status).toBe(503);
     await expect(result.json()).resolves.toEqual({ down: true });
+    expect(error).toHaveBeenCalledWith(
+      "GET /v1/boom",
+      expect.objectContaining({ message: "secret" }),
+    );
+    error.mockRestore();
+  });
+
+  it("prints batch handler throws without returning them", async () => {
+    const app = createHttpApp({
+      title: "Public",
+      versions,
+      routes: [
+        defineRoute({
+          method: "get",
+          path: "/boom",
+          version: "v1",
+          responses: {
+            Ok: response({
+              code: 200,
+              json: z.object({ ok: z.literal(true) }),
+            }),
+          },
+          handler: () => {
+            throw new Error("batch secret");
+          },
+        }),
+      ],
+    });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const batch = await app.request("/v1/batch", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        requests: [{ method: "get", path: "/boom" }],
+      }),
+    });
+    expect(batch.status).toBe(207);
+    await expect(batch.json()).resolves.toEqual({
+      results: [{ status: 500, body: frameworkErrors.internalError }],
+    });
+    expect(error).toHaveBeenCalledWith(
+      "GET /v1/boom",
+      expect.objectContaining({ message: "batch secret" }),
+    );
+    error.mockRestore();
   });
 
   it("applies overrides to batch item results", async () => {
