@@ -7,7 +7,11 @@ import {
   isAfterVersion,
   type VersionDefinition,
 } from "../versioning/define.ts";
-import { frameworkResponse, resolveFrameworkError } from "./errors.ts";
+import {
+  frameworkResponse,
+  logRuntimeError,
+  resolveFrameworkError,
+} from "./errors.ts";
 import { requestAccess } from "./request-access.ts";
 
 const methods = ["get", "post", "put", "patch", "delete"] as const;
@@ -186,7 +190,8 @@ async function runCall(
       },
     );
     return await callResult(response);
-  } catch {
+  } catch (error) {
+    logRuntimeError(call.method, `/${token}${call.path}`, error);
     return resolveFrameworkError("internalError");
   }
 }

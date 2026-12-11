@@ -16,7 +16,7 @@ Returned as JSON on a request. Process keeps serving.
 | 1004 | InvalidResponse  | 500    | Handler result failed response schema        |
 | 1005 | AccessDenied     | 401    | Cloudflare Access rejected the token         |
 | 1006 | MethodNotAllowed | 405    | Service server got a non-POST project method |
-| 1007 | InternalError    | 500    | Uncaught handler or middleware throw         |
+| 1007 | InternalError    | 500    | Uncaught handler or middleware throw. Printed on stderr; omitted from the body |
 
 Also exported as `frameworkErrors`. Override status/body per server with [`defineHttpErrors`](/http-errors).
 

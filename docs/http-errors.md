@@ -28,7 +28,7 @@ export default defineHttpErrors({
 
 Each value is `{ status?: number, body?: unknown }` or `(defaults) =>` that shape. Omitted keys keep defaults. Unknown keys or status outside `100`–`599` → project error `2034`.
 
-`internalError` never puts the thrown value or stack in the body.
+`internalError` never puts the thrown value or stack in the body. Keja prints the throw on stderr as `METHOD /path` plus the error.
 
 ## Files
 

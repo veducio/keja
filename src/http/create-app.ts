@@ -16,6 +16,7 @@ import { runBatch } from "./batch.ts";
 import {
   frameworkResponse,
   type HttpErrorsDefinition,
+  logRuntimeError,
   runWithHttpErrors,
 } from "./errors.ts";
 import { createOpenApiDocument } from "./openapi.ts";
@@ -155,7 +156,8 @@ async function dispatch(
         });
       },
     );
-  } catch {
+  } catch (error) {
+    logRuntimeError(request.method, pathname, error);
     return frameworkResponse("internalError");
   }
 }
