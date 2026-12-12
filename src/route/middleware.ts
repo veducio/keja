@@ -51,11 +51,22 @@ type MiddlewareFields<Result> = [Passed<Result>] extends [never]
   ? Record<never, never>
   : WithoutReserved<Passed<Result>>;
 
+interface NextResponse<Fields extends Record<string, unknown>> {
+  readonly [passed]: Fields;
+  readonly headers: Headers;
+  readonly status: number;
+  readonly statusText: string;
+  readonly ok: boolean;
+  readonly body: ReadableStream<Uint8Array> | null;
+  json(): Promise<unknown>;
+  text(): Promise<string>;
+}
+
 type MiddlewareNext = {
-  (): Promise<Response & { readonly [passed]: Record<never, never> }>;
+  (): Promise<Response>;
   <const Fields extends Record<string, unknown>>(
     fields: ForbidReserved<Fields>,
-  ): Promise<Response & { readonly [passed]: Fields }>;
+  ): Promise<NextResponse<Fields>>;
 };
 
 export function defineMiddleware<Result>(
