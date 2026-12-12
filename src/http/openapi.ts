@@ -161,30 +161,32 @@ function openApiRequest(route: RouteDefinition) {
 }
 
 function openApiResponses(responses: readonly RouteResponse[]) {
-  const documented: Record<
-    number,
-    {
-      description: string;
-      content: {
-        "application/json": {
-          schema: ZodType;
-        };
-      };
-    }
-  > = {};
+  const documented: Record<number, Record<string, unknown>> = {};
   const grouped = new Map<number, RouteResponse[]>();
   for (const defined of responses) {
     grouped.set(defined.code, [...(grouped.get(defined.code) ?? []), defined]);
   }
   for (const [status, group] of grouped) {
-    documented[status] = {
+    const json = group.filter((defined) => defined.schema);
+    const entry: Record<string, unknown> = {
       description: group.map((defined) => defined.name).join(", "),
-      content: {
-        "application/json": {
-          schema: group.length === 1 ? group[0].schema : unionSchema(group),
-        },
-      },
     };
+    if (group.some((defined) => defined.redirect)) {
+      entry.headers = {
+        Location: {
+          required: true,
+          schema: { type: "string" },
+        },
+      };
+    }
+    if (json.length > 0) {
+      entry.content = {
+        "application/json": {
+          schema: json.length === 1 ? json[0]?.schema : unionSchema(json),
+        },
+      };
+    }
+    documented[status] = entry;
   }
   if (Object.keys(documented).length === 0) {
     documented[200] = {
@@ -200,6 +202,8 @@ function openApiResponses(responses: readonly RouteResponse[]) {
 }
 
 function unionSchema(group: RouteResponse[]) {
-  const schemas = group.map((defined) => defined.schema);
+  const schemas = group.flatMap((defined) =>
+    defined.schema ? [defined.schema] : [],
+  );
   return z.union(schemas as [ZodType, ZodType, ...ZodType[]]);
 }

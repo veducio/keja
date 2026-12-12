@@ -1,7 +1,7 @@
 import type { ZodType } from "zod";
 import { projectError } from "../errors/framework-errors.ts";
 import { resolveFrameworkError } from "../http/errors.ts";
-import { type KejaResponse, kejaJson } from "../http/response.ts";
+import { type KejaResponse, kejaJson, kejaRedirect } from "../http/response.ts";
 import { readVersionNumber, type VersionId } from "../versioning/define.ts";
 import { isMiddleware, type MiddlewareDefinition } from "./middleware.ts";
 
@@ -16,7 +16,8 @@ export type RequestSchemas = {
 export type RouteResponse = {
   name: string;
   code: number;
-  schema: ZodType;
+  schema: ZodType | null;
+  redirect: boolean;
 };
 
 type DefinedInput<Request extends RequestSchemas> = {
@@ -25,12 +26,24 @@ type DefinedInput<Request extends RequestSchemas> = {
     : never]: Request[Key] extends ZodType ? Request[Key]["_output"] : never;
 };
 
-type ResponseDefinition = {
+type JsonResponseDefinition = {
   code: number;
   json: ZodType;
+  const?: object;
 };
 
+type RedirectResponseDefinition = {
+  code: number;
+  redirect: true;
+};
+
+type ResponseDefinition = JsonResponseDefinition | RedirectResponseDefinition;
+
 type ResponseMap = Record<string, ResponseDefinition>;
+
+const redirectCodes = [301, 302, 303, 307, 308] as const;
+
+type RedirectCode = (typeof redirectCodes)[number];
 
 type JsonOutput<Schema> = Schema extends ZodType ? Schema["_output"] : never;
 
@@ -53,9 +66,11 @@ type VariableBody<Definition> =
       >;
 
 type RespondFns<Responses extends ResponseMap> = {
-  [Name in keyof Responses]: keyof VariableBody<Responses[Name]> extends never
-    ? () => KejaResponse
-    : (body: VariableBody<Responses[Name]>) => KejaResponse;
+  [Name in keyof Responses]: Responses[Name] extends { redirect: true }
+    ? (location: string) => KejaResponse
+    : keyof VariableBody<Responses[Name]> extends never
+      ? () => KejaResponse
+      : (body: VariableBody<Responses[Name]>) => KejaResponse;
 };
 
 export type RequestAccess = {
@@ -128,6 +143,17 @@ export function response(definition: {
   return definition;
 }
 
+export function redirect(definition: { code?: RedirectCode } = {}) {
+  const code = definition.code ?? 302;
+  if (!redirectCodes.includes(code)) {
+    throw projectError(
+      "invalidStatusCode",
+      `Redirect status ${String(code)} must be 301, 302, 303, 307, or 308`,
+    );
+  }
+  return { code, redirect: true as const };
+}
+
 export function defineRoute<
   const Version extends string,
   const Request extends RequestSchemas,
@@ -193,17 +219,19 @@ export function defineRoute<
     );
   }
   const responses = Object.entries(definition.responses).map(
-    ([name, defined]) => {
-      if (!defined || typeof defined !== "object" || !("json" in defined)) {
+    ([responseName, defined]) => {
+      if (!isResponseDefinition(defined)) {
         throw projectError(
           "invalidRoute",
-          `${definition.method.toUpperCase()} ${definition.path} response ${name} must be created with response(...)`,
+          `${definition.method.toUpperCase()} ${definition.path} response ${responseName} must be created with response(...) or redirect(...)`,
         );
       }
-      assertSchema(
-        defined.json,
-        `${definition.method.toUpperCase()} ${definition.path} response ${name}`,
-      );
+      if (!isRedirectDefinition(defined)) {
+        assertSchema(
+          defined.json,
+          `${definition.method.toUpperCase()} ${definition.path} response ${responseName}`,
+        );
+      }
       if (
         !Number.isInteger(defined.code) ||
         defined.code < 100 ||
@@ -211,24 +239,35 @@ export function defineRoute<
       ) {
         throw projectError(
           "invalidStatusCode",
-          `Response ${name} has an invalid status code`,
+          `Response ${responseName} has an invalid status code`,
         );
       }
       return {
-        name,
+        name: responseName,
         code: defined.code,
-        schema: defined.json,
+        schema: isRedirectDefinition(defined) ? null : defined.json,
+        redirect: isRedirectDefinition(defined),
       };
     },
   );
   const respond = Object.fromEntries(
-    Object.entries(definition.responses).map(([name, defined]) => [
-      name,
+    Object.entries(definition.responses).map(([responseName, defined]) => [
+      responseName,
       (body: unknown) => {
-        const fixed = defined as ResponseDefinition & { const?: object };
-        const parsed = fixed.json.safeParse({
+        if (isRedirectDefinition(defined)) {
+          if (!isRedirectLocation(body)) {
+            const resolved = resolveFrameworkError("invalidResponse", {
+              issues: [
+                { message: "Redirect location must be a URL or absolute path" },
+              ],
+            });
+            return kejaJson(resolved.body, { status: resolved.status });
+          }
+          return kejaRedirect(body, defined.code);
+        }
+        const parsed = defined.json.safeParse({
           ...(isRecord(body) ? body : {}),
-          ...(fixed.const ?? {}),
+          ...(defined.const ?? {}),
         });
         if (!parsed.success) {
           const resolved = resolveFrameworkError("invalidResponse", {
@@ -274,6 +313,37 @@ export function defineRoute<
         RequestAccess & { respond: RespondFns<Responses> }),
   };
   return Object.assign(route, { [routeBrand]: true });
+}
+
+function isRedirectDefinition(
+  value: ResponseDefinition,
+): value is RedirectResponseDefinition {
+  return "redirect" in value && value.redirect === true;
+}
+
+function isResponseDefinition(value: unknown): value is ResponseDefinition {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  if ("redirect" in value && value.redirect === true && "code" in value) {
+    return true;
+  }
+  return "json" in value && "code" in value;
+}
+
+function isRedirectLocation(value: unknown): value is string {
+  if (typeof value !== "string" || /[\r\n]/.test(value)) {
+    return false;
+  }
+  if (value.startsWith("/") && !value.startsWith("//")) {
+    return true;
+  }
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
 }
 
 function assertSchema(value: unknown, label: string, seen = new Set<object>()) {

@@ -37,3 +37,9 @@ export function kejaJson(
     headers,
   });
 }
+
+export function kejaRedirect(location: string, status = 302): KejaResponse {
+  const headers = new Headers();
+  headers.set("Location", location);
+  return new KejaResponse(null, { status, headers });
+}
