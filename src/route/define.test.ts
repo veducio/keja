@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { defineRoute, response } from "./define.ts";
+import { defineRoute, redirect, response } from "./define.ts";
 
 const ok = response({ code: 200, json: z.object({ id: z.string() }) });
 
@@ -83,6 +83,60 @@ describe("defineRoute", () => {
     expect(result.headers.get("x-out")).toBe("1");
     expect(result.headers.getSetCookie()).toContain("sid=s2");
     await expect(result.json()).resolves.toEqual({ sid: "s1" });
+  });
+
+  it("returns a redirect with cookies and rejects a bad location", async () => {
+    const defined = defineRoute({
+      method: "get",
+      path: "/next",
+      version: "v1",
+      responses: {
+        Next: redirect(),
+      },
+      handler: ({ respond }) =>
+        respond
+          .Next("https://app.example/home")
+          .cookie("access_token", "token", {
+            path: "/",
+            httpOnly: true,
+          }),
+    });
+    const result = await defined.handle({
+      fields: {},
+      headers: new Headers(),
+      cookies: {},
+      header: () => undefined,
+      cookie: () => undefined,
+    });
+    expect(result.status).toBe(302);
+    expect(result.headers.get("location")).toBe("https://app.example/home");
+    expect(result.headers.getSetCookie()).toEqual([
+      "access_token=token; Path=/; HttpOnly",
+    ]);
+    expect(defined.responses[0]).toMatchObject({
+      code: 302,
+      redirect: true,
+      schema: null,
+    });
+
+    const invalid = defineRoute({
+      method: "get",
+      path: "/next",
+      version: "v1",
+      responses: {
+        Next: redirect({ code: 303 }),
+      },
+      handler: ({ respond }) => respond.Next("javascript:alert(1)"),
+    });
+    const rejected = await invalid.handle({
+      fields: {},
+      headers: new Headers(),
+      cookies: {},
+      header: () => undefined,
+      cookie: () => undefined,
+    });
+    expect(rejected.status).toBe(500);
+    await expect(rejected.json()).resolves.toMatchObject({ code: 1004 });
   });
 });
 

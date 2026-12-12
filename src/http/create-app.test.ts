@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { frameworkErrors } from "../errors/framework-errors.ts";
-import { defineRoute, response } from "../route/define.ts";
+import { defineRoute, redirect, response } from "../route/define.ts";
 import { defineMiddleware } from "../route/middleware.ts";
 import { defineVersions } from "../versioning/define.ts";
 import { createHttpApp } from "./create-app.ts";
@@ -535,5 +535,43 @@ describe("createHttpApp", () => {
         ],
       }),
     ).toThrow("POST /batch is reserved");
+  });
+
+  it("serves a redirect response with its location header", async () => {
+    const app = createHttpApp({
+      title: "Public",
+      versions,
+      routes: [
+        defineRoute({
+          method: "get",
+          path: "/continue",
+          version: "v1",
+          responses: {
+            Next: redirect(),
+          },
+          handler: ({ respond }) => respond.Next("/done"),
+        }),
+      ],
+    });
+    const result = await app.request("/v1/continue");
+    expect(result.status).toBe(302);
+    expect(result.headers.get("location")).toBe("/done");
+    const document = (await (await app.request("/_openapi.json")).json()) as {
+      paths: Record<
+        string,
+        {
+          get?: {
+            responses?: Record<string, { headers?: { Location?: unknown } }>;
+          };
+        }
+      >;
+    };
+    expect(
+      document.paths["/v1/continue"]?.get?.responses?.["302"]?.headers
+        ?.Location,
+    ).toEqual({
+      required: true,
+      schema: { type: "string" },
+    });
   });
 });

@@ -36,7 +36,7 @@ export { defineConfig } from "../project/config.ts";
 export { defineRepositories } from "../repository/define.ts";
 export { repository } from "../repository/runtime.ts";
 export type { RequestAccess } from "../route/define.ts";
-export { defineRoute, response } from "../route/define.ts";
+export { defineRoute, redirect, response } from "../route/define.ts";
 export { defineMiddleware } from "../route/middleware.ts";
 export { defineSeeder } from "../seed/define.ts";
 export type {
