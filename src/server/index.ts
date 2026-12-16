@@ -11,6 +11,7 @@ import { startArgusHeartbeat } from "../argus/heartbeat.ts";
 import { argusRegistrations, publishArgus } from "../argus/register.ts";
 import { connectDatabase } from "../db/postgres.ts";
 import { readOpenApiServers, readRequiredEnv } from "../env/required-env.ts";
+import { connectProjectEnv } from "../env/runtime.ts";
 import { DependencyNotMet, projectError } from "../errors/framework-errors.ts";
 import { connectGrants, setGrants } from "../grant/settings.ts";
 import { createHttpApp } from "../http/create-app.ts";
@@ -116,6 +117,7 @@ export async function listen(
   } else {
     setGrants(null);
   }
+  connectProjectEnv(project.env);
   connectAuth(project.auth);
   const mounted = mountProject(root, project, env, openApiServers);
   const identity = mounted.identity;
@@ -168,6 +170,7 @@ export async function listen(
     database: project.database.enabled ? { connected: true as const } : null,
     reload(next: LoadedProject) {
       jobs.stop();
+      connectProjectEnv(next.env);
       connectAuth(next.auth);
       swapProjectHandlers(
         { publicServer, serviceServer },

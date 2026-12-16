@@ -41,6 +41,7 @@ import { defineConfig } from "@veducio/keja";
 
 export default defineConfig({
   name: "billing",
+  env: "staging",
   versioning: "keja.versioning.ts",
   public_path: "src/public",
   service_path: "src/service",
@@ -50,6 +51,13 @@ export default defineConfig({
     enabled: true,
     url: "https://argus.example",
     env: "staging",
+  },
+  auth: {
+    cloudflare_access: {
+      enabled: true,
+      team_domain: "example.cloudflareaccess.com",
+      audience: "your-audience-tag",
+    },
   },
   vault: { enabled: true },
   grants: {
@@ -66,17 +74,21 @@ export default defineConfig({
 | Field          | Default                           | Description                      |
 | -------------- | --------------------------------- | -------------------------------- |
 | `name`         | package name, then directory name | Identity and Argus catalog name  |
+| `env`          | `ENV`, or unset                   | Keja environment name            |
 | `versioning`   | `keja.versioning.ts`              | Version catalog path             |
 | `public_path`  | `src/public`                      | Public route folder              |
 | `service_path` | `src/service`                     | Service route folder             |
 | `jobs_path`    | `src/jobs`                        | Background job folder (optional) |
 | `db`           | `{ enabled: false }`              | Postgres                         |
 | `argus`        | `{ enabled: false }`              | Service registry                 |
+| `auth`         | Basic off, Access off             | Basic Auth and Cloudflare Access |
 | `vault`        | `{ enabled: false }`              | Vault KV client                  |
 | `grants`       | `{ enabled: false }`              | Grant JWTs                       |
 | `batch`        | `{ enabled: true }`               | `POST /{version}/batch`          |
 
 If `name` is omitted, Keja reads `package.json` and drops a scope (`@org/billing` → `billing`). With no package name, the directory name is used.
+
+`env` is the Keja runtime environment (`development`, `staging`, `production`, …). Config wins over the `ENV` variable. It is not `NODE_ENV` and not `argus.env`.
 
 ### `db`
 
@@ -91,11 +103,33 @@ If `name` is omitted, Keja reads `package.json` and drops a scope (`@org/billing
 | ---------- | ---------------- | -------------------------------------------------- |
 | `enabled`  | —                | Required boolean                                   |
 | `url`      | —                | Required when enabled. Absolute `http`/`https` URL |
-| `env`      | —                | Required when enabled                              |
+| `env`      | —                | Required when enabled. Argus catalog environment   |
 | `username` | omit             | Basic auth; set with `password` or omit both       |
 | `password` | omit             | Basic auth; set with `username` or omit both       |
 | `public`   | service `name`   | Catalog key for the public port                    |
 | `service`  | `<name>-service` | Catalog key for the service port                   |
+
+`argus.env` is only for Argus registration and discovery. Use top-level `env` / `ENV` for the Keja environment (including Access development bypass).
+
+### `auth`
+
+| Field               | Default | Description                      |
+| ------------------- | ------- | -------------------------------- |
+| `basic_enabled`     | `false` | Accept HTTP Basic Auth           |
+| `credentials`       | `[]`    | Required when Basic is enabled   |
+| `cloudflare_access` | off     | Cloudflare Access JWT validation |
+
+#### `auth.cloudflare_access`
+
+| Field           | Default / env           | Description                                             |
+| --------------- | ----------------------- | ------------------------------------------------------- |
+| `enabled`       | —                       | Required boolean                                        |
+| `team_domain`   | `CF_ACCESS_TEAM_DOMAIN` | Hostname or `https` origin                              |
+| `audience`      | `CF_ACCESS_AUD`         | Access audience tag                                     |
+| `bypass_in_dev` | `false`                 | Bypass Access JWT only when Keja `env` is `development` |
+| `dev_identity`  | `dev@local`             | Identity email used by the development bypass           |
+
+Attach `cloudflareAccess()` / `requireAuth()` on routes. Details: [Cloudflare Access](/access).
 
 ### `vault`
 
@@ -140,6 +174,7 @@ Address and token are required when enabled. KV mount is taken from the first se
 | `HOST`                   | yes                                                         | Bind address                                              |
 | `HTTP_PORT`              | yes                                                         | Public port `1`–`65535`                                   |
 | `HTTP_SERVICE_PORT`      | yes                                                         | Service port `1`–`65535`                                  |
+| `ENV`                    | no                                                          | Keja environment when `env` is omitted from config        |
 | `OPENAPI_SERVER`         | no                                                          | Public OpenAPI `servers[0].url` and Scalar document base  |
 | `OPENAPI_SERVICE_SERVER` | no                                                          | Service OpenAPI `servers[0].url` and Scalar document base |
 | `DATABASE_URL`           | when `db.enabled`                                           | `postgres://` or `postgresql://`                          |
@@ -147,8 +182,8 @@ Address and token are required when enabled. KV mount is taken from the first se
 | `VAULT_TOKEN`            | when Vault enabled and `token` omitted                      | Vault token                                               |
 | `VAULT_NAMESPACE`        | no                                                          | Vault namespace                                           |
 | `GRANT_SECRET`           | when grants `secret` mode without `secret` / `secret_vault` | HS256 secret                                              |
-| `CF_ACCESS_TEAM_DOMAIN`  | when `cloudflareAccess()` omits `team`                      | Access team host or origin                                |
-| `CF_ACCESS_AUD`          | when `cloudflareAccess()` omits `audience`                  | Access audience                                           |
+| `CF_ACCESS_TEAM_DOMAIN`  | when Access enabled and `team_domain` omitted               | Access team host or origin                                |
+| `CF_ACCESS_AUD`          | when Access enabled and `audience` omitted                  | Access audience                                           |
 
 OpenAPI URLs must be absolute `http` or `https`.
 

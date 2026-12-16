@@ -4,6 +4,7 @@ import {
   type JWTVerifyGetKey,
   jwtVerify,
 } from "jose";
+import { getProjectEnv } from "../env/runtime.ts";
 import { projectError } from "../errors/framework-errors.ts";
 import { frameworkResponse } from "../http/errors.ts";
 import type { AuthConfig, AuthCredential } from "../project/config.ts";
@@ -12,6 +13,10 @@ import { getAuth } from "./settings.ts";
 
 const assertionHeader = "Cf-Access-Jwt-Assertion";
 const authorizationCookie = "CF_Authorization";
+const accessBypassWarning =
+  "WARNING: Cloudflare Access JWT validation is bypassed because auth.cloudflare_access.bypass_in_dev is enabled and Keja env is development. Do not use this outside local development.";
+
+let accessBypassWarned = false;
 
 export type AccessIdentity = {
   sub: string;
@@ -49,6 +54,10 @@ export function clearAccessJwksCache() {
   jwksByIssuer.clear();
 }
 
+export function resetAccessBypassWarning() {
+  accessBypassWarned = false;
+}
+
 export function cloudflareAccess(options: CloudflareAccessOptions = {}) {
   return requireAuth(options);
 }
@@ -81,6 +90,22 @@ export async function authorizeRequest(
 
   if (!(basicEnabled || accessEnabled)) {
     return { ok: true, authActor: "anonymous" };
+  }
+
+  if (accessEnabled && accessBypassActive(access)) {
+    if (basicEnabled) {
+      const actor = verifyBasicAuth(request, settings.credentials);
+      if (actor) {
+        return { ok: true, authActor: actor };
+      }
+    }
+    warnAccessBypass();
+    const identity = developmentAccessIdentity(access);
+    return {
+      ok: true,
+      access: identity,
+      authActor: actorFromAccess(identity),
+    };
   }
 
   if (accessEnabled) {
@@ -225,6 +250,10 @@ function resolveAuthSettings(options: CloudflareAccessOptions): AuthConfig {
     Boolean(envValue("CF_ACCESS_TEAM_DOMAIN") || envValue("CF_ACCESS_AUD")) ||
     configured === null;
 
+  const bypass_in_dev = configured?.cloudflare_access.bypass_in_dev ?? false;
+  const dev_identity =
+    configured?.cloudflare_access.dev_identity ?? "dev@local";
+
   if (!(basic_enabled || accessRequested)) {
     return {
       basic_enabled: false,
@@ -233,6 +262,8 @@ function resolveAuthSettings(options: CloudflareAccessOptions): AuthConfig {
         enabled: false,
         team_domain: null,
         audience: null,
+        bypass_in_dev,
+        dev_identity,
       },
     };
   }
@@ -246,6 +277,8 @@ function resolveAuthSettings(options: CloudflareAccessOptions): AuthConfig {
           enabled: false,
           team_domain: team,
           audience,
+          bypass_in_dev,
+          dev_identity,
         },
       };
     }
@@ -264,6 +297,8 @@ function resolveAuthSettings(options: CloudflareAccessOptions): AuthConfig {
         enabled: false,
         team_domain: null,
         audience: null,
+        bypass_in_dev,
+        dev_identity,
       },
     };
   }
@@ -275,7 +310,38 @@ function resolveAuthSettings(options: CloudflareAccessOptions): AuthConfig {
       enabled: Boolean(team && audience),
       team_domain: team,
       audience,
+      bypass_in_dev,
+      dev_identity,
     },
+  };
+}
+
+function accessBypassActive(access: AuthConfig["cloudflare_access"]) {
+  return access.bypass_in_dev === true && getProjectEnv() === "development";
+}
+
+function warnAccessBypass() {
+  if (accessBypassWarned) {
+    return;
+  }
+  accessBypassWarned = true;
+  console.warn(accessBypassWarning);
+}
+
+function developmentAccessIdentity(
+  access: AuthConfig["cloudflare_access"],
+): AccessIdentity {
+  const now = Math.floor(Date.now() / 1000);
+  const email = access.dev_identity.trim() || "dev@local";
+  const audience = access.audience?.trim();
+  return {
+    sub: email,
+    iss: "keja-dev-bypass",
+    aud: audience ? [audience] : ["dev"],
+    exp: now + 60 * 60,
+    iat: now,
+    email,
+    type: "dev_bypass",
   };
 }
 

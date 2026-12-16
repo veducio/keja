@@ -20,7 +20,7 @@ A grant is a short-lived JWT for one subject and one action. Signing is either V
 
 ## Cloudflare Access
 
-`cloudflareAccess()` is route middleware. It verifies the Access JWT and passes identity into the handler as `access`. It cannot live in server `_middleware.ts`, because that file cannot pass fields to the handler. See [How to protect with Access](/how-to-protect-with-access) and [Cloudflare Access](/access).
+Configure `auth` in `keja.config.ts` (Access JWT and optional Basic Auth). `cloudflareAccess()` / `requireAuth()` are route middleware that enforce it and pass `access` / `authActor` into the handler. They cannot live in server `_middleware.ts`, because that file cannot pass fields to the handler. An explicit `bypass_in_dev` flag works only when Keja `env` is `development`. See [How to protect with Access](/how-to-protect-with-access) and [Cloudflare Access](/access).
 
 ## Dependency rules
 
