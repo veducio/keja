@@ -1,5 +1,6 @@
 import type { ArgusSettings } from "../project/config.ts";
 import type { ServiceIdentity } from "../server/identity.ts";
+import { pollArgusConfig } from "./config.ts";
 import {
   type ArgusFetch,
   argusRegistrations,
@@ -25,23 +26,37 @@ export function startArgusHeartbeat(options: {
       argus: options.argus,
       version: options.version,
     });
-  const beat = async () => {
-    const errors = await publishArgus({
+  const beat = async (includeRegister = true) => {
+    if (includeRegister) {
+      const errors = await publishArgus({
+        url: options.argus.url,
+        username: options.argus.username,
+        password: options.argus.password,
+        registrations: registrations(),
+        fetchImpl: options.fetchImpl,
+      });
+      for (const error of errors) {
+        log(`Argus register failed: ${error}`);
+      }
+    }
+    const polled = await pollArgusConfig({
       url: options.argus.url,
       username: options.argus.username,
       password: options.argus.password,
-      registrations: registrations(),
+      prefix: options.argus.config_prefix,
       fetchImpl: options.fetchImpl,
     });
-    for (const error of errors) {
-      log(`Argus register failed: ${error}`);
+    if (polled.status === "error") {
+      log(`Argus config poll failed: ${polled.error}`);
     }
   };
   if (options.lead !== false) {
-    void beat();
+    void beat(true);
+  } else {
+    void beat(false);
   }
   const timer = setInterval(() => {
-    void beat();
+    void beat(true);
   }, options.intervalMs ?? argusHeartbeatMs);
   timer.unref?.();
   let stopped = false;

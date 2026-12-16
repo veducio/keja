@@ -9,6 +9,7 @@ const argus: ArgusSettings = {
   password: "secret",
   public: null,
   service: null,
+  config_prefix: "",
 };
 
 describe("callService", () => {
