@@ -1,5 +1,12 @@
 import { networkInterfaces } from "node:os";
+import { connectAuth } from "../access/settings.ts";
 import { setArgus } from "../argus/call.ts";
+import {
+  argusConfigEntries,
+  argusConfigEtag,
+  argusConfigValue,
+  argusConfigVersion,
+} from "../argus/config.ts";
 import { startArgusHeartbeat } from "../argus/heartbeat.ts";
 import { argusRegistrations, publishArgus } from "../argus/register.ts";
 import { connectDatabase } from "../db/postgres.ts";
@@ -19,7 +26,13 @@ import {
 import { swapProjectHandlers } from "./swap.ts";
 
 export type { AccessIdentity } from "../access/cloudflare.ts";
-export { cloudflareAccess, verifyAccessJwt } from "../access/cloudflare.ts";
+export {
+  authorizeRequest,
+  cloudflareAccess,
+  requireAuth,
+  verifyAccessJwt,
+  verifyBasicAuth,
+} from "../access/cloudflare.ts";
 export { callService, ServiceCallError } from "../argus/call.ts";
 export { DBCall } from "../db/client.ts";
 export {
@@ -59,6 +72,12 @@ export type { OwnedObject } from "../typeid/owned.ts";
 export { assertOwnedObject } from "../typeid/owned.ts";
 export { createVault, VaultError, vaultSecret } from "../vault/client.ts";
 export { defineVersions } from "../versioning/define.ts";
+export {
+  argusConfigEntries,
+  argusConfigEtag,
+  argusConfigValue,
+  argusConfigVersion,
+};
 
 export async function listen(
   root = process.cwd(),
@@ -97,6 +116,7 @@ export async function listen(
   } else {
     setGrants(null);
   }
+  connectAuth(project.auth);
   const mounted = mountProject(root, project, env, openApiServers);
   const identity = mounted.identity;
   if (project.argus.enabled) {
@@ -148,6 +168,7 @@ export async function listen(
     database: project.database.enabled ? { connected: true as const } : null,
     reload(next: LoadedProject) {
       jobs.stop();
+      connectAuth(next.auth);
       swapProjectHandlers(
         { publicServer, serviceServer },
         mountProject(root, next, env, openApiServers),

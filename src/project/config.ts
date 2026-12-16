@@ -20,6 +20,7 @@ export type ArgusSettings = {
   password: string | null;
   public: string | null;
   service: string | null;
+  config_prefix: string;
 };
 
 export type ArgusConfigInput = {
@@ -30,6 +31,7 @@ export type ArgusConfigInput = {
   password?: string;
   public?: string;
   service?: string;
+  config_prefix?: string;
 };
 
 export type ArgusConfig =
@@ -95,6 +97,36 @@ export type BatchConfigInput = boolean | { enabled: boolean };
 
 export type BatchConfig = { enabled: boolean };
 
+export type AuthCredential = {
+  username: string;
+  password: string;
+};
+
+export type CloudflareAccessConfigInput = {
+  enabled: boolean;
+  team_domain?: string;
+  audience?: string;
+};
+
+export type AuthConfigInput = {
+  basic_enabled?: boolean;
+  disabled?: boolean;
+  username?: string;
+  password?: string;
+  credentials?: AuthCredential[];
+  cloudflare_access?: CloudflareAccessConfigInput;
+};
+
+export type AuthConfig = {
+  basic_enabled: boolean;
+  credentials: AuthCredential[];
+  cloudflare_access: {
+    enabled: boolean;
+    team_domain: string | null;
+    audience: string | null;
+  };
+};
+
 export type KejaConfigInput = {
   name?: string;
   versioning?: string;
@@ -102,6 +134,7 @@ export type KejaConfigInput = {
   service_path?: string;
   jobs_path?: string;
   argus?: ArgusConfigInput;
+  auth?: AuthConfigInput;
   db?: DatabaseConfigInput;
   vault?: VaultConfigInput;
   grants?: GrantsConfigInput;
@@ -115,6 +148,7 @@ export type KejaConfig = {
   service_path: string;
   jobs_path: string;
   argus: ArgusConfig;
+  auth: AuthConfig;
   database: DatabaseConfig;
   vault: VaultConfig;
   grants: GrantsConfig;
@@ -145,6 +179,7 @@ export function defineConfig(input: KejaConfigInput = {}) {
       "jobs_path",
     ),
     argus: configArgus(input.argus),
+    auth: configAuth(input.auth),
     database: configDatabase(input.db),
     vault: configVault(input.vault),
     grants: configGrants(input.grants),
@@ -165,6 +200,7 @@ export function isConfig(value: unknown): value is KejaConfig {
     hasPath(value, "jobs_path") &&
     hasName(value) &&
     hasArgus(value) &&
+    hasAuth(value) &&
     hasDatabase(value) &&
     hasVault(value) &&
     hasGrants(value) &&
@@ -183,6 +219,7 @@ export type ProjectPaths = {
 export type LoadedConfig = ProjectPaths & {
   name: string | null;
   argus: ArgusConfig;
+  auth: AuthConfig;
   database: DatabaseConfig;
   vault: VaultConfig;
   grants: GrantsConfig;
@@ -242,6 +279,7 @@ function loadedConfig(
     ...resolveProjectPaths(root, config),
     name: config.name,
     argus: config.argus,
+    auth: config.auth,
     database: resolvedDatabase(root, config.database),
     vault: config.vault,
     grants: config.grants,
@@ -312,7 +350,165 @@ function configArgus(value: ArgusConfigInput | undefined): ArgusConfig {
     password,
     public: optionalText(value.public, "argus.public", "service name"),
     service: optionalText(value.service, "argus.service", "service name"),
+    config_prefix: configPrefix(value.config_prefix),
   };
+}
+
+export function resolveBasicAuthEnabled(auth: {
+  basic_enabled?: boolean;
+  disabled?: boolean;
+}): boolean {
+  if (auth.basic_enabled !== undefined) {
+    return auth.basic_enabled;
+  }
+  return !(auth.disabled ?? false);
+}
+
+function configAuth(value: AuthConfigInput | undefined): AuthConfig {
+  if (value === undefined) {
+    return {
+      basic_enabled: false,
+      credentials: [],
+      cloudflare_access: {
+        enabled: false,
+        team_domain: null,
+        audience: null,
+      },
+    };
+  }
+  if (typeof value !== "object" || value === null) {
+    throw projectError(
+      "invalidConfigFile",
+      "keja.config.ts auth must be an object",
+    );
+  }
+  if (
+    value.basic_enabled !== undefined &&
+    value.disabled !== undefined &&
+    value.basic_enabled === value.disabled
+  ) {
+    throw projectError(
+      "invalidConfigFile",
+      "keja.config.ts auth.basic_enabled and auth.disabled conflict",
+    );
+  }
+  const basic_enabled = resolveBasicAuthEnabled(value);
+  const credentials = authCredentials(value, basic_enabled);
+  const access = configCloudflareAccess(value.cloudflare_access);
+  return {
+    basic_enabled,
+    credentials,
+    cloudflare_access: access,
+  };
+}
+
+function authCredentials(value: AuthConfigInput, basic_enabled: boolean) {
+  const legacyUsername = optionalText(
+    value.username,
+    "auth.username",
+    "username",
+  );
+  const legacyPassword = optionalText(
+    value.password,
+    "auth.password",
+    "password",
+  );
+  if ((legacyUsername === null) !== (legacyPassword === null)) {
+    throw projectError(
+      "invalidConfigFile",
+      "keja.config.ts auth.username and auth.password must both be set",
+    );
+  }
+  const listed = value.credentials;
+  const credentials: AuthCredential[] = [];
+  if (listed !== undefined) {
+    if (!Array.isArray(listed) || listed.length === 0) {
+      throw projectError(
+        "invalidConfigFile",
+        "keja.config.ts auth.credentials must be a non-empty list",
+      );
+    }
+    for (const item of listed) {
+      if (typeof item !== "object" || item === null) {
+        throw projectError(
+          "invalidConfigFile",
+          "keja.config.ts auth.credentials entries must be objects",
+        );
+      }
+      credentials.push({
+        username: requiredText(
+          item.username,
+          "auth.credentials.username",
+          "username",
+        ),
+        password: requiredText(
+          item.password,
+          "auth.credentials.password",
+          "password",
+        ),
+      });
+    }
+  }
+  if (legacyUsername !== null && legacyPassword !== null) {
+    credentials.unshift({
+      username: legacyUsername,
+      password: legacyPassword,
+    });
+  }
+  if (basic_enabled && credentials.length === 0) {
+    throw projectError(
+      "invalidConfigFile",
+      "keja.config.ts auth credentials are required when basic_enabled is true",
+    );
+  }
+  return credentials;
+}
+
+function configCloudflareAccess(
+  value: CloudflareAccessConfigInput | undefined,
+): AuthConfig["cloudflare_access"] {
+  if (value === undefined) {
+    return {
+      enabled: false,
+      team_domain: null,
+      audience: null,
+    };
+  }
+  if (!isEnabledObject(value)) {
+    throw projectError(
+      "invalidConfigFile",
+      "keja.config.ts auth.cloudflare_access must be an object with enabled",
+    );
+  }
+  const team_domain = optionalText(
+    value.team_domain ?? configEnv("CF_ACCESS_TEAM_DOMAIN") ?? undefined,
+    "auth.cloudflare_access.team_domain",
+    "team domain",
+  );
+  const audience = optionalText(
+    value.audience ?? configEnv("CF_ACCESS_AUD") ?? undefined,
+    "auth.cloudflare_access.audience",
+    "audience",
+  );
+  const configured = team_domain !== null && audience !== null;
+  return {
+    enabled: value.enabled && configured,
+    team_domain,
+    audience,
+  };
+}
+
+function configPrefix(value: unknown) {
+  if (value === undefined) {
+    return "";
+  }
+  if (typeof value !== "string") {
+    throw projectError(
+      "invalidConfigFile",
+      "keja.config.ts argus.config_prefix must be a string",
+    );
+  }
+  return value.trim();
 }
 
 function configVault(value: VaultConfigInput | undefined): VaultConfig {
@@ -551,7 +747,21 @@ function hasArgus(value: object) {
     (argus.enabled === false ||
       (argus.enabled === true &&
         typeof argus.url === "string" &&
-        typeof argus.env === "string"))
+        typeof argus.env === "string" &&
+        typeof argus.config_prefix === "string"))
+  );
+}
+
+function hasAuth(value: object) {
+  const auth = (value as KejaConfig).auth;
+  return (
+    typeof auth === "object" &&
+    auth !== null &&
+    typeof auth.basic_enabled === "boolean" &&
+    Array.isArray(auth.credentials) &&
+    typeof auth.cloudflare_access === "object" &&
+    auth.cloudflare_access !== null &&
+    typeof auth.cloudflare_access.enabled === "boolean"
   );
 }
 

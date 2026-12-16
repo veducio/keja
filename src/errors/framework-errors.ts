@@ -28,7 +28,7 @@ export const frameworkErrors = {
     code: 1005,
     name: "AccessDenied",
     description: "Cloudflare Access did not accept this request.",
-    tip: "Send a valid Cf-Access-Jwt-Assertion header or CF_Authorization cookie.",
+    tip: "Send a valid Cf-Access-Jwt-Assertion header, CF_Authorization cookie, or Basic Auth when enabled.",
   },
   methodNotAllowed: {
     code: 1006,
@@ -293,7 +293,7 @@ export const projectErrors = {
     name: "AccessConfig",
     description:
       "Cloudflare Access is missing its team domain or audience tag.",
-    tip: "Set CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD, or pass team and audience to cloudflareAccess().",
+    tip: "Set auth.cloudflare_access in keja.config.ts, CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD, or pass team and audience to requireAuth().",
   },
 } as const;
 

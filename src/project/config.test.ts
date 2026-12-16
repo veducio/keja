@@ -2,7 +2,12 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { defineConfig, loadConfig, resolveProjectPaths } from "./config.ts";
+import {
+  defineConfig,
+  loadConfig,
+  resolveBasicAuthEnabled,
+  resolveProjectPaths,
+} from "./config.ts";
 
 describe("defineConfig", () => {
   it("uses the default project paths", () => {
@@ -75,6 +80,20 @@ describe("defineConfig", () => {
       password: "secret",
       public: "billing",
       service: null,
+      config_prefix: "",
+    });
+    expect(
+      defineConfig({
+        argus: {
+          enabled: true,
+          url: "https://argus.veducio.com",
+          env: "prod",
+          config_prefix: "service/billing/",
+        },
+      }).argus,
+    ).toMatchObject({
+      enabled: true,
+      config_prefix: "service/billing/",
     });
     expect(defineConfig({ argus: { enabled: false } }).argus).toEqual({
       enabled: false,
@@ -84,6 +103,62 @@ describe("defineConfig", () => {
         argus: { enabled: true, url: "argus.veducio.com", env: "staging" },
       }),
     ).toThrow("keja.config.ts argus.url must be an absolute http or https URL");
+  });
+
+  it("reads auth settings from config", () => {
+    expect(defineConfig().auth).toEqual({
+      basic_enabled: false,
+      credentials: [],
+      cloudflare_access: {
+        enabled: false,
+        team_domain: null,
+        audience: null,
+      },
+    });
+    expect(
+      defineConfig({
+        auth: {
+          basic_enabled: true,
+          credentials: [{ username: "argus", password: "secret" }],
+          cloudflare_access: {
+            enabled: true,
+            team_domain: "https://veducio.cloudflareaccess.com",
+            audience: "aud",
+          },
+        },
+      }).auth,
+    ).toEqual({
+      basic_enabled: true,
+      credentials: [{ username: "argus", password: "secret" }],
+      cloudflare_access: {
+        enabled: true,
+        team_domain: "https://veducio.cloudflareaccess.com",
+        audience: "aud",
+      },
+    });
+    expect(resolveBasicAuthEnabled({})).toBe(true);
+    expect(resolveBasicAuthEnabled({ disabled: true })).toBe(false);
+    expect(resolveBasicAuthEnabled({ basic_enabled: false })).toBe(false);
+    expect(() =>
+      defineConfig({
+        auth: { basic_enabled: true, disabled: true },
+      }),
+    ).toThrow("keja.config.ts auth.basic_enabled and auth.disabled conflict");
+    expect(() =>
+      defineConfig({
+        auth: { basic_enabled: true },
+      }),
+    ).toThrow(
+      "keja.config.ts auth credentials are required when basic_enabled is true",
+    );
+    expect(
+      defineConfig({
+        auth: {
+          basic_enabled: false,
+          cloudflare_access: { enabled: true },
+        },
+      }).auth.cloudflare_access.enabled,
+    ).toBe(false);
   });
 
   it("reads Vault settings from config", () => {
@@ -150,6 +225,15 @@ describe("loadConfig", () => {
       config: null,
       name: null,
       argus: { enabled: false },
+      auth: {
+        basic_enabled: false,
+        credentials: [],
+        cloudflare_access: {
+          enabled: false,
+          team_domain: null,
+          audience: null,
+        },
+      },
       database: { enabled: false },
       vault: { enabled: false },
       grants: { enabled: false },

@@ -6,7 +6,9 @@ import {
 } from "jose";
 import { projectError } from "../errors/framework-errors.ts";
 import { frameworkResponse } from "../http/errors.ts";
+import type { AuthConfig, AuthCredential } from "../project/config.ts";
 import { defineMiddleware } from "../route/middleware.ts";
+import { getAuth } from "./settings.ts";
 
 const assertionHeader = "Cf-Access-Jwt-Assertion";
 const authorizationCookie = "CF_Authorization";
@@ -26,24 +28,99 @@ export type CloudflareAccessOptions = {
   team?: string;
   audience?: string | string[];
   getKey?: JWTVerifyGetKey;
+  basic_enabled?: boolean;
+  credentials?: AuthCredential[];
 };
+
+export type AuthorizeResult =
+  | {
+      ok: true;
+      access?: AccessIdentity;
+      authActor: string;
+    }
+  | {
+      ok: false;
+      reason: "missing" | "invalid" | "unauthorized" | "misconfigured";
+    };
 
 const jwksByIssuer = new Map<string, JWTVerifyGetKey>();
 
+export function clearAccessJwksCache() {
+  jwksByIssuer.clear();
+}
+
 export function cloudflareAccess(options: CloudflareAccessOptions = {}) {
-  const settings = accessSettings(options);
+  return requireAuth(options);
+}
+
+export function requireAuth(options: CloudflareAccessOptions = {}) {
+  const settings = resolveAuthSettings(options);
   return defineMiddleware(async ({ request, next }) => {
-    const token = accessToken(request);
-    if (!token) {
+    if (!(settings.basic_enabled || settings.cloudflare_access.enabled)) {
+      return next();
+    }
+    const result = await authorizeRequest(request, settings, options.getKey);
+    if (!result.ok) {
       return denied();
     }
-    try {
-      const access = await verifyAccessJwt(token, settings);
-      return next({ access });
-    } catch {
-      return denied();
-    }
+    return next({
+      ...(result.access ? { access: result.access } : {}),
+      authActor: result.authActor,
+    });
   });
+}
+
+export async function authorizeRequest(
+  request: Request,
+  settings: AuthConfig,
+  getKey?: JWTVerifyGetKey,
+): Promise<AuthorizeResult> {
+  const access = settings.cloudflare_access;
+  const accessEnabled = Boolean(access.enabled);
+  const basicEnabled = settings.basic_enabled;
+
+  if (!(basicEnabled || accessEnabled)) {
+    return { ok: true, authActor: "anonymous" };
+  }
+
+  if (accessEnabled) {
+    const teamDomain = access.team_domain?.trim();
+    const audience = access.audience?.trim();
+    if (!(teamDomain && audience)) {
+      return { ok: false, reason: "misconfigured" };
+    }
+    const token = accessToken(request);
+    if (token) {
+      try {
+        const identity = await verifyAccessJwt(token, {
+          team: teamDomain,
+          audience,
+          getKey,
+        });
+        return {
+          ok: true,
+          access: identity,
+          authActor: actorFromAccess(identity),
+        };
+      } catch {
+        if (!basicEnabled) {
+          return { ok: false, reason: "invalid" };
+        }
+      }
+    } else if (!basicEnabled) {
+      return { ok: false, reason: "missing" };
+    }
+  }
+
+  if (basicEnabled) {
+    const actor = verifyBasicAuth(request, settings.credentials);
+    if (actor) {
+      return { ok: true, authActor: actor };
+    }
+    return { ok: false, reason: "unauthorized" };
+  }
+
+  return { ok: false, reason: "unauthorized" };
 }
 
 export async function verifyAccessJwt(
@@ -78,17 +155,128 @@ export function accessToken(request: Request) {
   return cookie(request, authorizationCookie);
 }
 
-function accessSettings(options: CloudflareAccessOptions) {
-  const team = options.team?.trim() || envValue("CF_ACCESS_TEAM_DOMAIN");
-  const audience = options.audience ?? envValue("CF_ACCESS_AUD");
-  const missing = [
-    team ? null : "CF_ACCESS_TEAM_DOMAIN",
-    audience ? null : "CF_ACCESS_AUD",
-  ].filter((item) => item !== null);
-  if (missing.length > 0 || !team || !audience) {
+export function actorFromAccess(identity: AccessIdentity) {
+  if (typeof identity.email === "string" && identity.email.trim()) {
+    return identity.email.trim();
+  }
+  if (identity.sub.trim()) {
+    return identity.sub.trim();
+  }
+  return "access";
+}
+
+export function verifyBasicAuth(
+  request: Request,
+  credentials: readonly AuthCredential[],
+) {
+  const header = request.headers.get("authorization");
+  if (!header?.startsWith("Basic ")) {
+    return null;
+  }
+  try {
+    const decoded = atob(header.slice(6));
+    const separator = decoded.indexOf(":");
+    if (separator === -1) {
+      return null;
+    }
+    const username = decoded.slice(0, separator);
+    const password = decoded.slice(separator + 1);
+    const matched = credentials.some(
+      (credential) =>
+        credential.username === username && credential.password === password,
+    );
+    return matched ? username : null;
+  } catch {
+    return null;
+  }
+}
+
+function resolveAuthSettings(options: CloudflareAccessOptions): AuthConfig {
+  const configured = getAuth();
+  const basic_enabled =
+    options.basic_enabled ?? configured?.basic_enabled ?? false;
+  const credentials =
+    options.credentials ?? configured?.credentials ?? ([] as AuthCredential[]);
+  if (basic_enabled && credentials.length === 0) {
+    throw projectError(
+      "accessConfig",
+      "Basic Auth is enabled but no credentials are configured",
+    );
+  }
+
+  const team =
+    options.team?.trim() ||
+    configured?.cloudflare_access.team_domain ||
+    envValue("CF_ACCESS_TEAM_DOMAIN");
+  const audienceOption =
+    options.audience ??
+    configured?.cloudflare_access.audience ??
+    envValue("CF_ACCESS_AUD");
+  const audience =
+    audienceOption === null || audienceOption === undefined
+      ? null
+      : Array.isArray(audienceOption)
+        ? audienceOption.join(",")
+        : audienceOption;
+  const accessRequested =
+    options.team !== undefined ||
+    options.audience !== undefined ||
+    Boolean(configured?.cloudflare_access.enabled) ||
+    Boolean(envValue("CF_ACCESS_TEAM_DOMAIN") || envValue("CF_ACCESS_AUD")) ||
+    configured === null;
+
+  if (!(basic_enabled || accessRequested)) {
+    return {
+      basic_enabled: false,
+      credentials: [],
+      cloudflare_access: {
+        enabled: false,
+        team_domain: null,
+        audience: null,
+      },
+    };
+  }
+
+  if (accessRequested && (!team || !audience)) {
+    if (basic_enabled && configured !== null) {
+      return {
+        basic_enabled,
+        credentials,
+        cloudflare_access: {
+          enabled: false,
+          team_domain: team,
+          audience,
+        },
+      };
+    }
+    const missing = [
+      team ? null : "CF_ACCESS_TEAM_DOMAIN",
+      audience ? null : "CF_ACCESS_AUD",
+    ].filter((item) => item !== null);
     throw projectError("accessConfig", `Missing ${missing.join(" and ")}`);
   }
-  return { team, audience, getKey: options.getKey };
+
+  if (!accessRequested) {
+    return {
+      basic_enabled,
+      credentials,
+      cloudflare_access: {
+        enabled: false,
+        team_domain: null,
+        audience: null,
+      },
+    };
+  }
+
+  return {
+    basic_enabled,
+    credentials,
+    cloudflare_access: {
+      enabled: Boolean(team && audience),
+      team_domain: team,
+      audience,
+    },
+  };
 }
 
 function accessIdentity(payload: JWTPayload): AccessIdentity {

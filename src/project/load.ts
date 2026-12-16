@@ -15,6 +15,7 @@ import {
 import { isVersions, type VersionDefinition } from "../versioning/define.ts";
 import {
   type ArgusConfig,
+  type AuthConfig,
   type BatchConfig,
   type DatabaseConfig,
   type GrantsConfig,
@@ -28,6 +29,7 @@ export type LoadedProject = {
   paths: ProjectPaths;
   name: string | null;
   argus: ArgusConfig;
+  auth: AuthConfig;
   vault: VaultConfig;
   grants: GrantsConfig;
   batch: BatchConfig;
@@ -68,6 +70,7 @@ export async function loadProject(
     paths,
     name: loaded.name,
     argus: loaded.argus,
+    auth: loaded.auth,
     vault: loaded.vault,
     grants: loaded.grants,
     batch: loaded.batch,
