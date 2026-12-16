@@ -28,6 +28,7 @@ import { beginProjectReload, freshImportUrl } from "./reload-graph.ts";
 export type LoadedProject = {
   paths: ProjectPaths;
   name: string | null;
+  env: string | null;
   argus: ArgusConfig;
   auth: AuthConfig;
   vault: VaultConfig;
@@ -69,6 +70,7 @@ export async function loadProject(
   return {
     paths,
     name: loaded.name,
+    env: loaded.env,
     argus: loaded.argus,
     auth: loaded.auth,
     vault: loaded.vault,

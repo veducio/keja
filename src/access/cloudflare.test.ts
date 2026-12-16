@@ -1,5 +1,6 @@
 import { generateKeyPair, SignJWT } from "jose";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { setProjectEnv } from "../env/runtime.ts";
 import { frameworkErrors } from "../errors/framework-errors.ts";
 import {
   accessToken,
@@ -7,6 +8,7 @@ import {
   clearAccessJwksCache,
   cloudflareAccess,
   requireAuth,
+  resetAccessBypassWarning,
   verifyAccessJwt,
 } from "./cloudflare.ts";
 import { setAuth } from "./settings.ts";
@@ -17,8 +19,12 @@ const audience = "app-aud";
 afterEach(() => {
   clearAccessJwksCache();
   setAuth(null);
+  setProjectEnv(null);
+  resetAccessBypassWarning();
   delete process.env.CF_ACCESS_TEAM_DOMAIN;
   delete process.env.CF_ACCESS_AUD;
+  delete process.env.NODE_ENV;
+  vi.restoreAllMocks();
 });
 
 describe("accessToken", () => {
@@ -153,6 +159,8 @@ describe("authorizeRequest dual-auth", () => {
           enabled: true,
           team_domain: issuer,
           audience,
+          bypass_in_dev: false,
+          dev_identity: "dev@local",
         },
       },
       async () => publicKey,
@@ -178,6 +186,8 @@ describe("authorizeRequest dual-auth", () => {
           enabled: true,
           team_domain: issuer,
           audience,
+          bypass_in_dev: false,
+          dev_identity: "dev@local",
         },
       },
     );
@@ -199,6 +209,8 @@ describe("authorizeRequest dual-auth", () => {
           enabled: true,
           team_domain: issuer,
           audience,
+          bypass_in_dev: false,
+          dev_identity: "dev@local",
         },
       },
     );
@@ -213,6 +225,8 @@ describe("authorizeRequest dual-auth", () => {
         enabled: true,
         team_domain: issuer,
         audience,
+        bypass_in_dev: false,
+        dev_identity: "dev@local",
       },
     });
     expect(result).toEqual({ ok: false, reason: "unauthorized" });
@@ -226,9 +240,110 @@ describe("authorizeRequest dual-auth", () => {
         enabled: true,
         team_domain: issuer,
         audience,
+        bypass_in_dev: false,
+        dev_identity: "dev@local",
       },
     });
     expect(result).toEqual({ ok: false, reason: "missing" });
+  });
+});
+
+describe("Cloudflare Access development bypass", () => {
+  const accessSettings = {
+    basic_enabled: false,
+    credentials: [] as { username: string; password: string }[],
+    cloudflare_access: {
+      enabled: true,
+      team_domain: issuer,
+      audience,
+      bypass_in_dev: true,
+      dev_identity: "dev@local",
+    },
+  };
+
+  it("bypasses JWT validation when the flag is set and Keja env is development", async () => {
+    setProjectEnv("development");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const result = await authorizeRequest(
+      new Request("https://app.test"),
+      accessSettings,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      authActor: "dev@local",
+      access: { email: "dev@local", sub: "dev@local" },
+    });
+    expect(warn).toHaveBeenCalledWith(
+      "WARNING: Cloudflare Access JWT validation is bypassed because auth.cloudflare_access.bypass_in_dev is enabled and Keja env is development. Do not use this outside local development.",
+    );
+  });
+
+  it("does not bypass when Keja env is production even if the flag is set", async () => {
+    setProjectEnv("production");
+    const result = await authorizeRequest(
+      new Request("https://app.test"),
+      accessSettings,
+    );
+    expect(result).toEqual({ ok: false, reason: "missing" });
+  });
+
+  it("never allows the bypass when Keja env is production", async () => {
+    setProjectEnv("production");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const result = await authorizeRequest(new Request("https://app.test"), {
+      ...accessSettings,
+      cloudflare_access: {
+        ...accessSettings.cloudflare_access,
+        bypass_in_dev: true,
+      },
+    });
+    expect(result.ok).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("does not bypass when NODE_ENV is development but Keja env is not", async () => {
+    process.env.NODE_ENV = "development";
+    setProjectEnv("staging");
+    const result = await authorizeRequest(
+      new Request("https://app.test"),
+      accessSettings,
+    );
+    expect(result).toEqual({ ok: false, reason: "missing" });
+  });
+
+  it("does not bypass in Keja development without the config flag", async () => {
+    setProjectEnv("development");
+    const result = await authorizeRequest(new Request("https://app.test"), {
+      ...accessSettings,
+      cloudflare_access: {
+        ...accessSettings.cloudflare_access,
+        bypass_in_dev: false,
+      },
+    });
+    expect(result).toEqual({ ok: false, reason: "missing" });
+  });
+
+  it("still accepts Basic Auth in development when the bypass is enabled", async () => {
+    setProjectEnv("development");
+    const result = await authorizeRequest(
+      new Request("https://app.test", {
+        headers: {
+          Authorization: `Basic ${btoa("argus:secret")}`,
+        },
+      }),
+      {
+        basic_enabled: true,
+        credentials: [{ username: "argus", password: "secret" }],
+        cloudflare_access: {
+          enabled: true,
+          team_domain: issuer,
+          audience,
+          bypass_in_dev: true,
+          dev_identity: "dev@local",
+        },
+      },
+    );
+    expect(result).toEqual({ ok: true, authActor: "argus" });
   });
 });
 
@@ -288,6 +403,8 @@ describe("cloudflareAccess", () => {
         enabled: true,
         team_domain: issuer,
         audience,
+        bypass_in_dev: false,
+        dev_identity: "dev@local",
       },
     });
     const { publicKey } = await generateKeyPair("ES256");

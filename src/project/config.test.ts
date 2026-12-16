@@ -105,6 +105,22 @@ describe("defineConfig", () => {
     ).toThrow("keja.config.ts argus.url must be an absolute http or https URL");
   });
 
+  it("reads the top-level Keja environment from config or ENV", () => {
+    const previous = process.env.ENV;
+    delete process.env.ENV;
+    expect(defineConfig().env).toBeNull();
+    process.env.ENV = "staging";
+    expect(defineConfig().env).toBe("staging");
+    expect(defineConfig({ env: "development" }).env).toBe("development");
+    process.env.ENV = "production";
+    expect(defineConfig({ env: "development" }).env).toBe("development");
+    if (previous === undefined) {
+      delete process.env.ENV;
+    } else {
+      process.env.ENV = previous;
+    }
+  });
+
   it("reads auth settings from config", () => {
     expect(defineConfig().auth).toEqual({
       basic_enabled: false,
@@ -113,6 +129,8 @@ describe("defineConfig", () => {
         enabled: false,
         team_domain: null,
         audience: null,
+        bypass_in_dev: false,
+        dev_identity: "dev@local",
       },
     });
     expect(
@@ -124,6 +142,8 @@ describe("defineConfig", () => {
             enabled: true,
             team_domain: "https://veducio.cloudflareaccess.com",
             audience: "aud",
+            bypass_in_dev: true,
+            dev_identity: "local@veducio.com",
           },
         },
       }).auth,
@@ -134,6 +154,8 @@ describe("defineConfig", () => {
         enabled: true,
         team_domain: "https://veducio.cloudflareaccess.com",
         audience: "aud",
+        bypass_in_dev: true,
+        dev_identity: "local@veducio.com",
       },
     });
     expect(resolveBasicAuthEnabled({})).toBe(true);
@@ -224,6 +246,7 @@ describe("loadConfig", () => {
     await expect(loadConfig(root)).resolves.toEqual({
       config: null,
       name: null,
+      env: null,
       argus: { enabled: false },
       auth: {
         basic_enabled: false,
@@ -232,6 +255,8 @@ describe("loadConfig", () => {
           enabled: false,
           team_domain: null,
           audience: null,
+          bypass_in_dev: false,
+          dev_identity: "dev@local",
         },
       },
       database: { enabled: false },

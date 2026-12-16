@@ -106,6 +106,8 @@ export type CloudflareAccessConfigInput = {
   enabled: boolean;
   team_domain?: string;
   audience?: string;
+  bypass_in_dev?: boolean;
+  dev_identity?: string;
 };
 
 export type AuthConfigInput = {
@@ -124,11 +126,14 @@ export type AuthConfig = {
     enabled: boolean;
     team_domain: string | null;
     audience: string | null;
+    bypass_in_dev: boolean;
+    dev_identity: string;
   };
 };
 
 export type KejaConfigInput = {
   name?: string;
+  env?: string;
   versioning?: string;
   public_path?: string;
   service_path?: string;
@@ -143,6 +148,7 @@ export type KejaConfigInput = {
 
 export type KejaConfig = {
   name: string | null;
+  env: string | null;
   versioning: string;
   public_path: string;
   service_path: string;
@@ -158,6 +164,7 @@ export type KejaConfig = {
 export function defineConfig(input: KejaConfigInput = {}) {
   const config: KejaConfig = {
     name: optionalText(input.name, "name", "service name"),
+    env: resolveKejaEnv(input.env),
     versioning: configPath(
       input.versioning,
       defaultConfig.versioning,
@@ -199,6 +206,7 @@ export function isConfig(value: unknown): value is KejaConfig {
     hasPath(value, "service_path") &&
     hasPath(value, "jobs_path") &&
     hasName(value) &&
+    hasEnv(value) &&
     hasArgus(value) &&
     hasAuth(value) &&
     hasDatabase(value) &&
@@ -218,6 +226,7 @@ export type ProjectPaths = {
 
 export type LoadedConfig = ProjectPaths & {
   name: string | null;
+  env: string | null;
   argus: ArgusConfig;
   auth: AuthConfig;
   database: DatabaseConfig;
@@ -278,6 +287,7 @@ function loadedConfig(
     config: file,
     ...resolveProjectPaths(root, config),
     name: config.name,
+    env: config.env,
     argus: config.argus,
     auth: config.auth,
     database: resolvedDatabase(root, config.database),
@@ -373,6 +383,8 @@ function configAuth(value: AuthConfigInput | undefined): AuthConfig {
         enabled: false,
         team_domain: null,
         audience: null,
+        bypass_in_dev: false,
+        dev_identity: "dev@local",
       },
     };
   }
@@ -472,12 +484,23 @@ function configCloudflareAccess(
       enabled: false,
       team_domain: null,
       audience: null,
+      bypass_in_dev: false,
+      dev_identity: "dev@local",
     };
   }
   if (!isEnabledObject(value)) {
     throw projectError(
       "invalidConfigFile",
       "keja.config.ts auth.cloudflare_access must be an object with enabled",
+    );
+  }
+  if (
+    value.bypass_in_dev !== undefined &&
+    typeof value.bypass_in_dev !== "boolean"
+  ) {
+    throw projectError(
+      "invalidConfigFile",
+      "keja.config.ts auth.cloudflare_access.bypass_in_dev must be a boolean",
     );
   }
   const team_domain = optionalText(
@@ -495,7 +518,20 @@ function configCloudflareAccess(
     enabled: value.enabled && configured,
     team_domain,
     audience,
+    bypass_in_dev: value.bypass_in_dev ?? false,
+    dev_identity: requiredText(
+      value.dev_identity ?? "dev@local",
+      "auth.cloudflare_access.dev_identity",
+      "identity",
+    ),
   };
+}
+
+export function resolveKejaEnv(value?: string) {
+  if (value !== undefined) {
+    return requiredText(value, "env", "environment name");
+  }
+  return optionalText(configEnv("ENV") ?? undefined, "env", "environment name");
 }
 
 function configPrefix(value: unknown) {
@@ -739,6 +775,11 @@ function hasName(value: object) {
   return name === null || typeof name === "string";
 }
 
+function hasEnv(value: object) {
+  const env = (value as KejaConfig).env;
+  return env === null || typeof env === "string";
+}
+
 function hasArgus(value: object) {
   const argus = (value as KejaConfig).argus;
   return (
@@ -761,7 +802,9 @@ function hasAuth(value: object) {
     Array.isArray(auth.credentials) &&
     typeof auth.cloudflare_access === "object" &&
     auth.cloudflare_access !== null &&
-    typeof auth.cloudflare_access.enabled === "boolean"
+    typeof auth.cloudflare_access.enabled === "boolean" &&
+    typeof auth.cloudflare_access.bypass_in_dev === "boolean" &&
+    typeof auth.cloudflare_access.dev_identity === "string"
   );
 }
 
