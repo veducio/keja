@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { z } from "zod";
+import { KejaResponse } from "../http/response.ts";
+import { defineRoute, response } from "./define.ts";
 import {
   defineMiddleware,
   middlewareList,
@@ -10,6 +13,44 @@ const context = {
   version: "v1",
   params: { id: "ada" },
 };
+
+describe("defineMiddleware fields", () => {
+  it("keeps fields when the middleware also returns another response", () => {
+    const route = sessionRoute(false);
+    expect(route.path).toBe("/oauth/userinfo");
+  });
+});
+
+function sessionRoute(fail: boolean) {
+  const subject: string = "ada";
+  const scope: string = "openid";
+  return defineRoute({
+    method: "get",
+    path: "/oauth/userinfo",
+    version: "v1",
+    middleware: [
+      defineMiddleware(async ({ next }) => {
+        if (fail) return new Response();
+        const current = await next({ subject, scope });
+        current.headers.set("x-keja", "1");
+        if (!(current instanceof KejaResponse)) return current;
+        return current.header("cache-control", "no-store");
+      }),
+      defineMiddleware(async ({ next }) => next()),
+    ],
+    responses: {
+      Claims: response({
+        code: 200,
+        json: z.object({ sub: z.string() }),
+      }),
+    },
+    handler: ({ subject: sessionSubject, scope: sessionScope, respond }) => {
+      expectTypeOf(sessionSubject).toEqualTypeOf<string>();
+      expectTypeOf(sessionScope).toEqualTypeOf<string>();
+      return respond.Claims({ sub: `${sessionSubject}:${sessionScope}` });
+    },
+  });
+}
 
 describe("middlewareList", () => {
   it("accepts one middleware or a list of them", () => {
